@@ -50,3 +50,12 @@ def test_boom_score_and_outliers():
 
 def test_empty_channel():
     assert analyze_channel(Channel(title="c", youtube_id="UC1", user_id=1))["has_data"] is False
+
+
+def test_uploads_per_week_uses_data_span_when_short():
+    now = datetime.now(timezone.utc)
+    ch = Channel(title="c", youtube_id="UC1", user_id=1)
+    # 14 videos, one every 3.5 days → ~2 per week over ~45 days (not 14 / 12.9 weeks)
+    ch.videos = [Video(youtube_id=f"v{i}", title="t", views=100, likes=1, comments=0, duration_seconds=300,
+                       published_at=now - timedelta(days=i * 3.5 + 1)) for i in range(14)]
+    assert 1.8 <= analyze_channel(ch)["uploads_per_week"] <= 2.3

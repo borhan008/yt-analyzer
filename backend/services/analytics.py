@@ -61,9 +61,12 @@ def analyze_channel(channel: Channel) -> dict:
     med = float(median(views))
     now = datetime.now(timezone.utc)
 
-    # Upload frequency over the last 90 days
-    recent = [v for v in videos if v.published_at and _aware(v.published_at) >= now - timedelta(days=90)]
-    uploads_per_week = round(len(recent) / (90 / 7), 2)
+    # Upload frequency over the last 90 days - or over the span the data covers, if shorter
+    # (the keyless feed only has 15 videos, which may cover just a few weeks).
+    dated = [_aware(v.published_at) for v in videos if v.published_at]
+    span_days = min(90, max(7, (now - min(dated)).days)) if dated else 90
+    recent = [d for d in dated if d >= now - timedelta(days=span_days)]
+    uploads_per_week = round(len(recent) / (span_days / 7), 2)
 
     # Best weekday by median views
     by_day: dict[int, list[int]] = defaultdict(list)
