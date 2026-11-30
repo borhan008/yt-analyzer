@@ -33,6 +33,8 @@ the "AI engineering" part of the project:
 | 6. Docs | README and this file | README.md, AI-USAGE.md | Filled in my name, course and demo link |
 | 7. Optional key | I asked: is the YouTube API key really needed? Make it optional | Keyless fallback using YouTube's public RSS feed + channel page, with a *Limited data* label and tests | Added a real channel with no key in the browser; the AI's first version took the wrong channel ID from the page (it grabbed a related channel), so it was fixed to use the canonical link. Also fixed uploads/week, which was underestimated with only 15 videos |
 
+| 8. Weekly plan spec | I described how the weekly plan should work (see prompt below) | A detailed spec in [docs/PLAN.md](docs/PLAN.md#weekly-plan-detailed-spec): user flow, API, pages, data model | My own feature idea; the AI only turned it into a spec. To be built on Day 2 |
+
 ### Day 2
 _To be filled in tomorrow: AI ideas, weekly plan, daily post, image studio._
 
@@ -43,6 +45,11 @@ _To be filled in tomorrow: AI ideas, weekly plan, daily post, image studio._
 > be encrypted so nobody can see them. Professional frontend. Name it yt-analyzer."
 
 > "Make CI/CD so it can be deployed easily with a workflow. Commit each feature."
+
+> "In the weekly plan he can set how many videos he wants; you suggest something new, something booming; he can
+> mark them, then generate scripts (also ask the video length and other things). When he clicks generate, generate
+> it and save it so he can visit it later. He can mark which video he's done. The weekly plan's progress should be
+> shown too."
 
 ## Decisions where I disagreed or the AI pushed back
 - **Watermark removal:** I first asked to remove watermarks from generated images. The AI suggested using free image

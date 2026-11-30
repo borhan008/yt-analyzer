@@ -52,16 +52,49 @@ Goal: the AI features that make it more than a dashboard, then ship.
 | 2 | AI channel analysis | Summary of a channel: content pillars, title patterns, what to copy. Cached in DB | 45m |
 | 3 | Compare page | My channel vs competitors: topic gaps, format gaps, posting gaps | 45m |
 | 4 | Video ideas | 10 ideas: title, hook, thumbnail concept, boom score + why, based on outliers. Save / dismiss | 1h |
-| 5 | Weekly plan | 7 items Mon–Sun from ideas; regenerate all or swap one | 45m |
+| 5 | Weekly plan | Choose how many videos, pick from AI suggestions, generate scripts, track progress. Full spec below | 2h |
 | 6 | Image providers | Pollinations (no key) → Cloudflare Workers AI FLUX → Hugging Face, with fallback. No watermark | 45m |
 | 7 | Image studio page | Prompt → image, download, history | 30m |
 | 8 | Daily post | `/api/cron/daily-post` protected by `CRON_SECRET`; Vercel Cron once a day; post text + image per user; history page | 1h |
 | 9 | Polish | Loading skeletons, toasts, mobile check, empty states, favicon/OG image | 45m |
 | 10 | Ship | Screenshots in README, finish AI-USAGE, deploy, test on production | 30m |
 
+### Weekly plan: detailed spec
+_Requested by the student on Day 1, after the first version of the plan._
+
+**User flow**
+1. **Set up the week:** the user picks **how many videos** they want this week (e.g. 1–7).
+2. **Get suggestions:** the AI suggests more candidates than needed, grouped by type:
+   - 🔥 **Booming**: based on outlier videos from tracked channels (shows the source video and boom score);
+   - ✨ **Something new**: fresh angles or topics nobody in the niche has covered yet;
+   - 🎯 **For your channel**: fits the user's own channel and past hits.
+   Each suggestion has a title, hook, why it could work and a boom score.
+3. **Mark the ones they want:** the user selects ideas (exactly the chosen count, or fewer) and can regenerate suggestions.
+4. **Script options:** before generating, the user sets **video length** (e.g. Short ≤60 s, 5, 8–10, 15+ min) and
+   other options: tone (educational / storytelling / funny / calm), language, target audience, and
+   extras (intro hook, B-roll notes, call to action).
+5. **Generate:** one click generates a **full script** for each marked idea (through the AI fallback router),
+   plus title options, a thumbnail concept and a description. Everything is **saved**.
+6. **Visit later:** the weekly plan page lists the week's videos; each opens a page with its saved script
+   (copy / regenerate).
+7. **Mark done:** each video has a status: *planned → scripted → done*. The user ticks videos off as they publish them.
+8. **Progress:** a progress bar for the week (e.g. "3 / 5 done"), plus a history of past weeks with their completion rate.
+
+**API (planned)**
+- `POST /api/weekly/suggestions` `{count}` → grouped suggestions
+- `POST /api/weekly` `{week_start, count, selected_ideas, script_options}` → creates the plan, generates scripts
+- `GET /api/weekly` (current + past weeks) · `GET /api/weekly/{id}`
+- `PATCH /api/weekly/items/{id}` `{status}` · `POST /api/weekly/items/{id}/regenerate`
+
+**Pages:** `/weekly` (current week + progress + history) · `/weekly/new` (count → suggestions → options → generate) · `/weekly/items/[id]` (script view)
+
+**Done when:** a user can create a week with N videos from AI suggestions, generate and reopen saved scripts,
+mark videos done, and see the week's progress update.
+
 ### Day 2 data model additions
-- `Idea(id, user_id, title, hook, thumbnail_concept, boom_score, reason, status, created_at)`
-- `WeeklyPlan(id, user_id, week_start, items JSON)`
+- `Idea(id, user_id, title, hook, thumbnail_concept, boom_score, reason, kind: booming|new|for_you, source_video_id, status, created_at)`
+- `WeeklyPlan(id, user_id, week_start, target_count, script_options JSON, created_at)`
+- `WeeklyItem(id, plan_id, idea_id, position, title, script TEXT, title_options JSON, thumbnail_concept, description, length, status: planned|scripted|done, done_at)`
 - `Post(id, user_id, date, text, image_url, provider, created_at)`
 - `AnalysisCache(channel_id, kind, content JSON, created_at)`
 
