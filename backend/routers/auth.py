@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..config import COOKIE_NAME, IS_PROD, JWT_EXPIRE_DAYS
 from ..db import get_db
 from ..deps import get_current_user
-from ..models import User
+from ..models import User, iso
 from ..security import create_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -36,7 +36,7 @@ class LoginIn(BaseModel):
 
 
 def user_out(u: User) -> dict:
-    return {"id": u.id, "name": u.name, "email": u.email, "created_at": u.created_at.isoformat()}
+    return {"id": u.id, "name": u.name, "email": u.email, "created_at": iso(u.created_at)}
 
 
 def _set_session(resp: Response, user: User) -> None:

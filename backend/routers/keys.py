@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import get_current_user
-from ..models import ApiKey, User
+from ..models import ApiKey, User, iso
 from ..security import decrypt_secret, encrypt_secret, mask_secret
 from ..services import youtube
 from ..services.errors import ProviderError
@@ -50,8 +50,8 @@ def key_out(k: ApiKey) -> dict:
         "usage_today": k.usage_today,
         "total_usage": k.total_usage,
         "last_error": k.last_error,
-        "last_used_at": k.last_used_at.isoformat() if k.last_used_at else None,
-        "created_at": k.created_at.isoformat(),
+        "last_used_at": iso(k.last_used_at),
+        "created_at": iso(k.created_at),
     }
 
 

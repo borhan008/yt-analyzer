@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import get_current_user
-from ..models import Channel, User, Video
+from ..models import Channel, User, Video, iso
 from ..services import youtube
 from ..services.analytics import analyze_channel
 from ..services.errors import ProviderError
@@ -40,8 +40,8 @@ def channel_out(c: Channel, with_summary: bool = True) -> dict:
         "subscribers": c.subscribers,
         "total_views": c.total_views,
         "video_count": c.video_count,
-        "published_at": c.published_at.isoformat() if c.published_at else None,
-        "last_synced_at": c.last_synced_at.isoformat() if c.last_synced_at else None,
+        "published_at": iso(c.published_at),
+        "last_synced_at": iso(c.last_synced_at),
         "url": f"https://www.youtube.com/channel/{c.youtube_id}",
     }
     if with_summary:
