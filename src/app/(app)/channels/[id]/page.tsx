@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
-import { ArrowLeft, CalendarClock, Crown, ExternalLink, Eye, Flame, Gauge, RefreshCw, Users, Video } from "lucide-react";
+import { ArrowLeft, CalendarClock, Crown, ExternalLink, Eye, Flame, Gauge, Info, RefreshCw, Users, Video } from "lucide-react";
 import { api, type Analytics, type Channel } from "@/lib/api";
 import { compact, timeAgo } from "@/lib/utils";
 import { Alert, Badge, Button, Card, CardTitle, EmptyState, Spinner, Stat } from "@/components/ui";
@@ -67,11 +67,22 @@ export default function ChannelDetailPage({ params }: { params: Promise<{ id: st
 
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
 
+      {data.data_source === "public" && (
+        <div className="mb-6 flex items-start gap-3 rounded-2xl border border-line-strong bg-surface p-4 text-sm">
+          <Info className="mt-0.5 size-4 shrink-0 text-muted" />
+          <p className="text-muted">
+            <span className="font-medium text-fg">Limited data.</span> This channel was loaded without a YouTube API key, so only the
+            latest 15 videos are analyzed, and comments, video lengths and total views aren&apos;t available.{" "}
+            <Link href="/keys" className="font-medium text-fg underline-offset-2 hover:underline">Add a free YouTube key</Link> and press Refresh for full data.
+          </p>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Subscribers" value={compact(data.subscribers)} icon={<Users className="size-4" />} sub={`${compact(data.total_views)} total views`} />
+        <Stat label="Subscribers" value={compact(data.subscribers)} icon={<Users className="size-4" />} sub={data.total_views ? `${compact(data.total_views)} total views` : data.data_source === "public" ? "approximate" : undefined} />
         <Stat label="Median views" value={compact(a.median_views)} icon={<Eye className="size-4" />} sub={`avg ${compact(a.average_views)} · last ${a.video_count_analyzed} videos`} />
         <Stat label="Uploads / week" value={a.uploads_per_week ?? "–"} icon={<CalendarClock className="size-4" />} sub={a.best_weekday ? `Best day: ${a.best_weekday}` : "last 90 days"} />
-        <Stat label="Engagement" value={a.has_data ? `${a.engagement_rate}%` : "–"} icon={<Gauge className="size-4" />} sub="(likes + comments) / views" />
+        <Stat label="Engagement" value={a.has_data ? `${a.engagement_rate}%` : "–"} icon={<Gauge className="size-4" />} sub={data.data_source === "public" ? "likes / views" : "(likes + comments) / views"} />
       </div>
 
       {!a.has_data ? (
@@ -106,7 +117,7 @@ export default function ChannelDetailPage({ params }: { params: Promise<{ id: st
             <Card>
               <CardTitle sub="Median views by format">Shorts vs long-form</CardTitle>
               <div className="space-y-3">
-                {[["Long-form", a.long_form], ["Shorts (≤60s)", a.shorts]].map(([label, s]) => {
+                {[["Long-form", a.long_form], ["Shorts", a.shorts]].map(([label, s]) => {
                   const st = s as { count: number; median_views: number };
                   const max = Math.max(a.long_form.median_views, a.shorts.median_views, 1);
                   return (

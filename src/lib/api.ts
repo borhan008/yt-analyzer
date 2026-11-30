@@ -99,6 +99,7 @@ export type Channel = {
   total_views: number;
   video_count: number;
   last_synced_at: string | null;
+  data_source: "api" | "public";
   url: string;
   summary?: ChannelSummary;
 };

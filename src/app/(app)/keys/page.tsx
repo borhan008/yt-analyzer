@@ -74,7 +74,7 @@ export default function KeysPage() {
 
   const selected = providers.find((p) => p.id === form.provider);
   const groups = [
-    { title: "YouTube data", sub: "Used to fetch channel and video stats.", items: keys?.filter((k) => k.category === "youtube") ?? [] },
+    { title: "YouTube data (optional)", sub: "Without a key, channels load from YouTube's public feed (latest 15 videos). A key gives 50 videos, comments and video lengths.", items: keys?.filter((k) => k.category === "youtube") ?? [] },
     { title: "AI text models", sub: "Used for analysis, ideas and posts. Tried top to bottom.", items: keys?.filter((k) => k.category === "text") ?? [] },
   ];
 
@@ -152,7 +152,7 @@ export default function KeysPage() {
         <EmptyState
           icon={<KeyRound className="size-5" />}
           title="No keys yet"
-          sub="Start with a free YouTube Data API key to analyze channels, then add a Gemini or Groq key for the AI features."
+          sub="Add a Gemini or Groq key for the AI features. A YouTube Data API key is optional; it unlocks fuller channel data."
           action={<Button onClick={() => setShowForm(true)}><Plus className="size-4" /> Add your first key</Button>}
         />
       ) : (

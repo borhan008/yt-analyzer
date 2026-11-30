@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Crown, Flame, Plus, RefreshCw, Search, Trash2, Tv } from "lucide-react";
+import { Crown, Flame, Info, Plus, RefreshCw, Search, Trash2, Tv } from "lucide-react";
 import { api, type Channel } from "@/lib/api";
 import { compact, timeAgo } from "@/lib/utils";
 import { Alert, Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "@/components/ui";
@@ -79,6 +79,11 @@ export default function ChannelsPage() {
           <Button type="submit" loading={adding}><Plus className="size-4" /> Add channel</Button>
         </form>
         {error && <div className="mt-3"><Alert>{error}</Alert></div>}
+        <p className="mt-3 flex items-start gap-1.5 text-xs text-subtle">
+          <Info className="mt-px size-3.5 shrink-0" />
+          No YouTube API key needed. Without one, yt-analyzer reads YouTube&apos;s public feed (latest 15 videos).
+          Add a free key on the API keys page for 50 videos, comments and video lengths.
+        </p>
         {!hasMine && channels && channels.length > 0 && (
           <p className="mt-3 text-xs text-subtle">Tip: mark one channel as yours (crown icon) to unlock the comparison and personal suggestions.</p>
         )}
@@ -88,7 +93,7 @@ export default function ChannelsPage() {
         <div className="grid place-items-center py-20"><Spinner /></div>
       ) : channels.length === 0 ? (
         <EmptyState icon={<Tv className="size-5" />} title="No channels yet"
-          sub="Add your own channel first, then 3 to 5 competitors in your niche. You need a YouTube Data API key on the API keys page." />
+          sub="Add your own channel first, then 3 to 5 competitors in your niche. Paste a channel URL or @handle above." />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {channels.map((c) => (
@@ -101,6 +106,7 @@ export default function ChannelsPage() {
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {c.is_mine ? <Badge tone="brand"><Crown className="size-3" /> My channel</Badge> : <Badge>Competitor</Badge>}
                     {!!c.summary?.outlier_count && <Badge tone="warn"><Flame className="size-3" /> {c.summary.outlier_count} outliers</Badge>}
+                    {c.data_source === "public" && <Badge title="Loaded without a YouTube API key: latest 15 videos, no comments or durations">Limited data</Badge>}
                   </div>
                 </div>
               </div>

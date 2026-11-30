@@ -26,22 +26,23 @@ type Overview = {
 
 function Onboarding({ o }: { o: Overview }) {
   const steps = [
-    { done: o.keys.youtube > 0, title: "Add a YouTube Data API key", text: "Needed to read channel and video stats.", href: "/keys" },
     { done: !!o.my_channel, title: "Add your channel", text: "Mark it as \"This is my channel\".", href: "/channels" },
     { done: o.competitor_count >= 2, title: "Add 2+ competitors", text: "Channels in your niche to learn from.", href: "/channels" },
     { done: o.keys.ai > 0, title: "Add an AI key (Gemini / Groq)", text: "Powers ideas, the weekly plan and posts.", href: "/keys" },
+    { done: o.keys.youtube > 0, optional: true, title: "YouTube API key", text: "Optional: 50 videos, comments and lengths instead of 15.", href: "/keys" },
   ];
-  const done = steps.filter((s) => s.done).length;
-  if (done === steps.length) return null;
+  const required = steps.filter((s) => !s.optional);
+  const done = required.filter((s) => s.done).length;
+  if (done === required.length) return null;
   return (
     <Card className="mb-6 overflow-hidden p-0">
       <div className="flex items-center justify-between border-b border-line px-5 py-4">
         <div>
           <h3 className="text-sm font-semibold">Get set up</h3>
-          <p className="text-xs text-subtle">{done} of {steps.length} done</p>
+          <p className="text-xs text-subtle">{done} of {required.length} done</p>
         </div>
         <div className="h-1.5 w-32 overflow-hidden rounded-full bg-white/5">
-          <div className="h-full bg-brand-gradient transition-all" style={{ width: `${(done / steps.length) * 100}%` }} />
+          <div className="h-full bg-brand-gradient transition-all" style={{ width: `${(done / required.length) * 100}%` }} />
         </div>
       </div>
       <div className="grid sm:grid-cols-2 lg:grid-cols-4">
@@ -51,7 +52,10 @@ function Onboarding({ o }: { o: Overview }) {
               {s.done ? <Check className="size-3.5" /> : i + 1}
             </span>
             <div>
-              <div className={cn("text-sm font-medium", s.done && "text-muted line-through")}>{s.title}</div>
+              <div className={cn("text-sm font-medium", s.done && "text-muted line-through")}>
+                {s.title}
+                {s.optional && <span className="ml-1.5 rounded bg-white/5 px-1.5 py-0.5 text-[10px] font-normal text-subtle">Optional</span>}
+              </div>
               <div className="text-xs text-subtle">{s.text}</div>
             </div>
           </Link>

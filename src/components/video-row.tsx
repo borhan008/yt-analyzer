@@ -22,9 +22,11 @@ export function VideoRow({ v, showChannel }: { v: VideoStat; showChannel?: boole
           // eslint-disable-next-line @next/next/no-img-element
           <img src={v.thumbnail_url} alt="" className="size-full object-cover transition group-hover:scale-105" referrerPolicy="no-referrer" />
         )}
-        <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 font-mono text-[10px] text-white">
-          {v.is_short ? "SHORT" : duration(v.duration_seconds)}
-        </span>
+        {(v.is_short || v.duration_seconds > 0) && (
+          <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 font-mono text-[10px] text-white">
+            {v.is_short ? "SHORT" : duration(v.duration_seconds)}
+          </span>
+        )}
       </div>
       <div className="min-w-0 flex-1">
         <div className="line-clamp-2 text-sm font-medium leading-snug group-hover:text-fg">{v.title}</div>
