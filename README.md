@@ -22,14 +22,15 @@ and turn them into video ideas, a weekly plan and a daily post, all on your own 
 3. [How it works](#how-it-works)
 4. [Tech stack](#tech-stack)
 5. [Security: how API keys are protected](#security-how-api-keys-are-protected)
-6. [Auto-fallback between API keys](#auto-fallback-between-api-keys)
-7. [Run it locally](#run-it-locally)
-8. [Environment variables](#environment-variables)
-9. [CI/CD and deployment](#cicd-and-deployment)
-10. [API reference](#api-reference)
-11. [Project structure](#project-structure)
-12. [Roadmap](#roadmap)
-13. [Limitations](#limitations)
+6. [YouTube data: with or without a key](#youtube-data-with-or-without-a-key)
+7. [Auto-fallback between API keys](#auto-fallback-between-api-keys)
+8. [Run it locally](#run-it-locally)
+9. [Environment variables](#environment-variables)
+10. [CI/CD and deployment](#cicd-and-deployment)
+11. [API reference](#api-reference)
+12. [Project structure](#project-structure)
+13. [Roadmap](#roadmap)
+14. [Limitations](#limitations)
 
 ---
 
@@ -50,6 +51,7 @@ free keys so the app keeps working when one hits its limit.
 | ✅ | **Encrypted API key vault** | Add YouTube / Gemini / Groq / OpenRouter / OpenAI keys. Encrypted per user; only a masked hint is ever shown. |
 | ✅ | **Auto-fallback router** | Keys are tried in priority order; rate-limited, out-of-quota or invalid keys are skipped automatically. Per-key daily limits and usage tracking. |
 | ✅ | **Channel tracking** | Add channels by URL, `@handle` or ID. Mark one as *my channel*. |
+| ✅ | **No YouTube key needed** | Without a key (or when all keys fail), channels load from YouTube's public RSS feed and channel page, marked as *Limited data*. A free key unlocks full data. |
 | ✅ | **Channel analytics** | Median/average views, upload frequency, best weekday, engagement, shorts vs long-form. |
 | ✅ | **Boom detection** | Outlier videos with a *boom score* (views ÷ channel median). |
 | ✅ | **Dashboard** | Your stats, niche-wide top outliers, you-vs-competitors chart, setup checklist. |
@@ -74,13 +76,15 @@ flowchart LR
   U[Browser<br/>Next.js UI] -->|/api/* + session cookie| A[FastAPI<br/>Vercel Python function]
   A --> DB[(Postgres<br/>Neon)]
   A --> R{Fallback router}
-  R -->|key 1| YT[YouTube Data API]
+  R -->|key 1 → 2| YT[YouTube Data API]
+  R -.no key / all failed.-> RSS[Public RSS feed<br/>+ channel page]
   R -->|key 1 → 2 → 3| AI[Gemini / Groq / OpenRouter / OpenAI]
   C[Vercel Cron<br/>daily] -.Day 2.-> A
 ```
 
-1. The user adds API keys. The backend encrypts them and stores only ciphertext.
-2. The user adds channels. The backend pulls channel stats and the latest 50 videos from the YouTube Data API.
+1. The user adds API keys (optional for YouTube, needed for AI). The backend encrypts them and stores only ciphertext.
+2. The user adds channels. The backend pulls channel stats and recent videos: from the YouTube Data API if the user
+   has a working key (50 videos), otherwise from YouTube's public feed (15 videos). See [YouTube data: with or without a key](#youtube-data-with-or-without-a-key).
 3. Analytics (median, outliers, best day, and so on) are computed in Python, so no AI cost there.
 4. AI features (Day 2) send those numbers plus outlier titles to an LLM through the fallback router.
 
@@ -113,6 +117,27 @@ resonated beyond the channel's normal audience.
 **Honest limitation:** the server must decrypt a key to call the AI provider (that's what makes the scheduled daily
 post possible). Someone who has *both* the database and the `ENCRYPTION_KEY` env var could decrypt keys. Keep
 `ENCRYPTION_KEY` only in Vercel's encrypted environment variables. Never commit it.
+
+## YouTube data: with or without a key
+
+A YouTube Data API key is **optional**. yt-analyzer tries sources in this order:
+
+1. **The user's YouTube API keys**, with the usual auto-fallback between keys.
+2. **Keyless fallback**, if there are no keys or every key failed (quota, invalid, down):
+   - the channel page (`youtube.com/@handle`) gives the channel ID (from the canonical link), name, avatar, description and subscriber count;
+   - the public RSS feed (`youtube.com/feeds/videos.xml?channel_id=…`) gives the 15 latest videos with views, likes and a `/shorts/` link for Shorts.
+
+| | With a YouTube key | Without a key |
+|---|---|---|
+| Videos analyzed | 50 | 15 |
+| Views, likes | ✅ | ✅ |
+| Comments | ✅ | ❌ |
+| Video length | ✅ | ❌ (Shorts still detected from the link) |
+| Subscribers | exact | rounded (e.g. 21.5M) |
+| Reliability | official API | YouTube may block cloud servers |
+
+Channels loaded without a key show a **Limited data** badge. Add a key and press *Refresh* to upgrade them.
+Code: [`backend/services/youtube_public.py`](backend/services/youtube_public.py) · Tests: [`tests/test_youtube_public.py`](tests/test_youtube_public.py)
 
 ## Auto-fallback between API keys
 
@@ -217,6 +242,7 @@ backend/
     router.py             auto-fallback between keys
     providers.py          Gemini / Groq / OpenRouter / OpenAI
     youtube.py            YouTube Data API client
+    youtube_public.py     keyless fallback (RSS feed + channel page)
     analytics.py          medians, outliers, boom score
 src/
   app/                    Next.js pages (landing, auth, (app)/dashboard, channels, keys …)
@@ -233,7 +259,8 @@ daily post via Vercel Cron, polish, screenshots.
 
 ## Limitations
 - The YouTube Data API free quota is 10,000 units/day per key; one channel sync costs about 3 units.
-- Only the latest 50 videos per channel are analyzed.
-- "Shorts" are detected as videos ≤ 60 s (the API doesn't flag Shorts directly).
+- Only the latest 50 videos per channel are analyzed (15 without a key).
+- Keyless mode reads public YouTube pages, which can change or be blocked from cloud IPs (e.g. Vercel). It's a fallback, not a replacement for a key.
+- With an API key, "Shorts" are detected as videos ≤ 60 s (the API doesn't flag Shorts directly); without a key, from the feed's `/shorts/` link.
 - Boom score is a heuristic: it shows what *already* worked, not a guarantee.
 - Vercel Hobby cron runs at most once per day, which is enough for the daily post.

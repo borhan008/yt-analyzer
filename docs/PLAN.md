@@ -41,6 +41,7 @@ Goal: a user can sign up, add keys and channels, and see real stats.
 | 10 | App shell, keys page, channels pages, dashboard | `feat(ui): …` |
 | 11 | CI/CD pipeline | `ci: …` |
 | 12 | README, AI-USAGE, this plan | `docs: …` |
+| 13 | YouTube key optional: keyless RSS/page fallback + *Limited data* badge | `feat(channels): make YouTube API key optional…` |
 
 ## Day 2: AI features + polish 🔜
 Goal: the AI features that make it more than a dashboard, then ship.
@@ -70,6 +71,6 @@ Goal: the AI features that make it more than a dashboard, then ship.
 |---|---|
 | Free AI keys hit limits during demo | Multiple keys + fallback; per-key daily limits; cache AI results |
 | LLM returns broken JSON | JSON mode where supported, strict prompt, parse-and-repair, retry on next key |
-| YouTube quota | ~3 units per sync; only resync on demand |
+| YouTube quota | ~3 units per sync; only resync on demand; keyless fallback when quota is used up |
 | Serverless timeout | Keep each AI call to one request; 60 s max duration |
 | Leaked master key | Only in Vercel env vars; never in git; documented in README |

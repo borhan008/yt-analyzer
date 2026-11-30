@@ -31,6 +31,7 @@ the "AI engineering" part of the project:
 | 4. Frontend | A professional-looking UI | Landing, auth pages, dashboard, channels, keys pages | Checked in the browser, desktop and mobile |
 | 5. CI/CD | Deploy easily through a workflow | GitHub Actions: lint, test, build, Vercel preview + production | Added Vercel secrets |
 | 6. Docs | README and this file | README.md, AI-USAGE.md | Filled in my name, course and demo link |
+| 7. Optional key | I asked: is the YouTube API key really needed? Make it optional | Keyless fallback using YouTube's public RSS feed + channel page, with a *Limited data* label and tests | Added a real channel with no key in the browser; the AI's first version took the wrong channel ID from the page (it grabbed a related channel), so it was fixed to use the canonical link. Also fixed uploads/week, which was underestimated with only 15 videos |
 
 ### Day 2
 _To be filled in tomorrow: AI ideas, weekly plan, daily post, image studio._
@@ -50,6 +51,10 @@ _To be filled in tomorrow: AI ideas, weekly plan, daily post, image studio._
 - **"Nobody can see the key":** the AI explained that the server must be able to decrypt keys to run the
   daily post, so true "zero-knowledge" storage isn't possible here. We chose per-user encryption + never
   returning keys, and documented the limitation in the README.
+
+- **YouTube key optional:** the AI first said the key was required. When I questioned it, it laid out a keyless option
+  (less data, may be blocked on cloud servers) and suggested keeping the key as the recommended path with the
+  keyless mode as an automatic fallback. That's what we built.
 
 ## How I verified AI-generated code
 - **Automated tests**: `pytest` covers auth, encryption (including that one user can't decrypt another's key),
