@@ -1,0 +1,120 @@
+// Small fetch wrapper for our FastAPI backend (same origin, cookie session).
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function errorMessage(data: unknown, fallback: string): string {
+  if (data && typeof data === "object" && "detail" in data) {
+    const detail = (data as { detail: unknown }).detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail) && detail[0]?.msg) {
+      return detail.map((d: { msg: string }) => d.msg.replace(/^Value error, /, "")).join(", ");
+    }
+  }
+  return fallback;
+}
+
+export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const { json, headers, ...rest } = init;
+  const res = await fetch(`/api${path}`, {
+    credentials: "include",
+    headers: { ...(json !== undefined ? { "Content-Type": "application/json" } : {}), ...headers },
+    body: json !== undefined ? JSON.stringify(json) : init.body,
+    ...rest,
+  });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!res.ok) throw new ApiError(res.status, errorMessage(data, `Request failed (${res.status})`));
+  return data as T;
+}
+
+// ---- Types shared by pages ------------------------------------------------
+
+export type User = { id: number; name: string; email: string; created_at: string };
+
+export type Provider = { id: string; label: string; category: string; docs: string; hint: string };
+
+export type ApiKey = {
+  id: number;
+  provider: string;
+  provider_label: string;
+  category: string;
+  label: string;
+  hint: string;
+  priority: number;
+  enabled: boolean;
+  status: "active" | "rate_limited" | "invalid" | "error" | "untested";
+  available: boolean;
+  unavailable_reason: string | null;
+  daily_limit: number | null;
+  usage_today: number;
+  total_usage: number;
+  last_error: string | null;
+  last_used_at: string | null;
+};
+
+export type VideoStat = {
+  id: number;
+  youtube_id: string;
+  title: string;
+  thumbnail_url: string | null;
+  published_at: string | null;
+  duration_seconds: number;
+  is_short: boolean;
+  views: number;
+  likes: number;
+  comments: number;
+  engagement_rate: number;
+  boom_score: number;
+  url: string;
+  channel_title?: string;
+  channel_id?: number;
+};
+
+export type ChannelSummary = {
+  has_data: boolean;
+  median_views: number;
+  average_views: number;
+  uploads_per_week: number;
+  best_weekday: string | null;
+  engagement_rate: number;
+  outlier_count: number;
+};
+
+export type Channel = {
+  id: number;
+  youtube_id: string;
+  is_mine: boolean;
+  title: string;
+  handle: string | null;
+  description: string;
+  thumbnail_url: string | null;
+  country: string | null;
+  subscribers: number;
+  total_views: number;
+  video_count: number;
+  last_synced_at: string | null;
+  url: string;
+  summary?: ChannelSummary;
+};
+
+export type Analytics = {
+  has_data: boolean;
+  video_count_analyzed: number;
+  median_views: number;
+  average_views: number;
+  uploads_per_week: number;
+  best_weekday: string | null;
+  engagement_rate: number;
+  shorts: { count: number; median_views: number };
+  long_form: { count: number; median_views: number };
+  weekday_stats: { day: string; videos: number; median_views: number }[];
+  outliers: VideoStat[];
+  timeline: { date: string | null; views: number; title: string; boom_score: number }[];
+  top_videos: VideoStat[];
+};
