@@ -80,6 +80,8 @@ class Channel(Base):
     uploads_playlist: Mapped[str | None] = mapped_column(String(64), nullable=True)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # "api" = YouTube Data API (full data) · "public" = keyless RSS/page fallback (limited data)
+    data_source: Mapped[str | None] = mapped_column(String(20), nullable=True, default="api")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     user: Mapped[User] = relationship(back_populates="channels")
@@ -99,6 +101,8 @@ class Video(Base):
     tags: Mapped[list] = mapped_column(JSON, default=list)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     duration_seconds: Mapped[int] = mapped_column(Integer, default=0)
+    # Known directly from the keyless feed (/shorts/ link); None = derive from duration
+    is_short: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     views: Mapped[int] = mapped_column(BigInteger, default=0)
     likes: Mapped[int] = mapped_column(BigInteger, default=0)
     comments: Mapped[int] = mapped_column(BigInteger, default=0)

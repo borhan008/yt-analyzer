@@ -21,6 +21,12 @@ def _aware(dt: datetime | None) -> datetime | None:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
+def is_short(v: Video) -> bool:
+    if v.is_short is not None:
+        return v.is_short
+    return 0 < v.duration_seconds <= SHORT_MAX_SECONDS
+
+
 def boom_score(views: int, channel_median: float) -> float:
     if channel_median <= 0:
         return 0.0
@@ -36,7 +42,7 @@ def video_dict(v: Video, med: float) -> dict:
         "thumbnail_url": v.thumbnail_url,
         "published_at": _aware(v.published_at).isoformat() if v.published_at else None,
         "duration_seconds": v.duration_seconds,
-        "is_short": 0 < v.duration_seconds <= SHORT_MAX_SECONDS,
+        "is_short": is_short(v),
         "views": v.views,
         "likes": v.likes,
         "comments": v.comments,
@@ -71,8 +77,8 @@ def analyze_channel(channel: Channel) -> dict:
     ]
     best_day = max(weekday_stats, key=lambda x: x["median_views"])["day"] if by_day else None
 
-    shorts = [v for v in videos if 0 < v.duration_seconds <= SHORT_MAX_SECONDS]
-    longs = [v for v in videos if v.duration_seconds > SHORT_MAX_SECONDS]
+    shorts = [v for v in videos if is_short(v)]
+    longs = [v for v in videos if not is_short(v) and (v.duration_seconds > 0 or v.is_short is False)]
 
     total_views = sum(views)
     engagement = (sum(v.likes + v.comments for v in videos) / total_views * 100) if total_views else 0

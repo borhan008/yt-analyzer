@@ -2,12 +2,12 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from .db import Base, engine
+from .db import init_db
 from .routers import auth, channels, dashboard, keys
 from .services.errors import AllProvidersFailed
 
-# Simple schema management for a course project: create missing tables on startup.
-Base.metadata.create_all(bind=engine)
+# Simple schema management for a course project: create missing tables/columns on startup.
+init_db()
 
 app = FastAPI(title="yt-analyzer API", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
 
