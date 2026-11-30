@@ -1,102 +1,146 @@
-import Image from "next/image";
+import Link from "next/link";
+import {
+  ArrowRight, BarChart3, CalendarDays, Flame, ImageIcon, KeyRound, Lightbulb, Lock, Megaphone, RefreshCw, Users,
+} from "lucide-react";
+import { Logo } from "@/components/logo";
 
-export default function Home() {
+const features = [
+  { icon: BarChart3, title: "Channel analytics", text: "Views, upload rhythm, best posting day, shorts vs long-form and engagement for every tracked channel." },
+  { icon: Flame, title: "Boom detection", text: "Spots outlier videos that beat a channel's normal views by 2x or more, so you can see what actually works in your niche." },
+  { icon: Users, title: "Compare with competitors", text: "Put your channel next to the ones you follow and see the topic and format gaps." },
+  { icon: Lightbulb, title: "AI video ideas", text: "Titles, hooks and thumbnail concepts based on real outliers, each with a boom score and the reason behind it." },
+  { icon: CalendarDays, title: "Weekly plan", text: "A ready 7-video plan for the week. Swap any idea you don't like." },
+  { icon: Megaphone, title: "Daily post + image", text: "A fresh community post and a matching image every day, made by free image models." },
+];
+
+const steps = [
+  { n: "01", title: "Add your keys", text: "Paste free keys (YouTube, Gemini, Groq, OpenRouter). They're encrypted right away." },
+  { n: "02", title: "Add channels", text: "Your channel plus the competitors you want to learn from." },
+  { n: "03", title: "Grow", text: "Read the analysis, take the ideas, follow the weekly plan." },
+];
+
+export default function Landing() {
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-30 border-b border-line bg-bg/70 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <Logo />
+          <nav className="flex items-center gap-2">
+            <Link href="/login" className="rounded-lg px-3 py-2 text-sm text-muted hover:text-fg">Log in</Link>
+            <Link href="/register" className="rounded-lg bg-brand-gradient px-4 py-2 text-sm font-medium text-white shadow-lg shadow-brand/25 hover:brightness-110">
+              Get started
+            </Link>
+          </nav>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
+      </header>
+
+      <section className="grid-glow relative overflow-hidden">
+        <div className="mx-auto max-w-6xl px-4 pb-20 pt-20 text-center sm:px-6 sm:pt-28">
+          <div className="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface/80 px-3 py-1 text-xs text-muted">
+            <span className="size-1.5 rounded-full bg-good" /> Free to run on your own API keys
+          </div>
+          <h1 className="mx-auto max-w-3xl text-4xl font-semibold tracking-tight sm:text-6xl">
+            Know what will <span className="text-gradient">boom</span> before you film it.
+          </h1>
+          <p className="mx-auto mt-5 max-w-2xl text-base text-muted sm:text-lg">
+            yt-analyzer studies your channel and your competitors, finds the videos that broke out, and turns them into
+            video ideas, a weekly plan and a daily post.
+          </p>
+          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link href="/register" className="inline-flex h-12 items-center gap-2 rounded-xl bg-brand-gradient px-6 font-medium text-white shadow-xl shadow-brand/30 hover:brightness-110">
+              Start analyzing <ArrowRight className="size-4" />
+            </Link>
+            <Link href="/login" className="inline-flex h-12 items-center rounded-xl border border-line-strong bg-surface px-6 font-medium hover:bg-surface-2">
+              I have an account
+            </Link>
+          </div>
+
+          {/* Product preview */}
+          <div className="mx-auto mt-16 max-w-4xl rounded-2xl border border-line-strong bg-surface/80 p-2 shadow-2xl shadow-black/50 backdrop-blur">
+            <div className="rounded-xl border border-line bg-bg p-5 text-left">
+              <div className="mb-4 flex items-center gap-2">
+                <span className="size-2.5 rounded-full bg-bad/70" /><span className="size-2.5 rounded-full bg-warn/70" /><span className="size-2.5 rounded-full bg-good/70" />
+                <span className="ml-3 text-xs text-subtle">dashboard</span>
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[["Subscribers", "128K"], ["Median views", "24.3K"], ["Uploads / week", "2.5"], ["Outliers", "7"]].map(([l, v]) => (
+                  <div key={l} className="rounded-lg border border-line bg-surface p-3">
+                    <div className="text-[11px] text-subtle">{l}</div>
+                    <div className="mt-1 text-lg font-semibold">{v}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 flex h-28 items-end gap-1.5 rounded-lg border border-line bg-surface p-3">
+                {[30, 45, 28, 60, 38, 52, 95, 40, 48, 35, 70, 44, 58, 100, 42, 50].map((h, i) => (
+                  <div key={i} className={`flex-1 rounded-t ${h > 80 ? "bg-brand-gradient" : "bg-white/10"}`} style={{ height: `${h}%` }} />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+        <div className="mb-12 max-w-2xl">
+          <h2 className="text-3xl font-semibold tracking-tight">Everything a growing channel needs</h2>
+          <p className="mt-3 text-muted">From raw numbers to the next video you should make.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {features.map(({ icon: Icon, title, text }) => (
+            <div key={title} className="group rounded-2xl border border-line bg-surface p-6 transition hover:border-line-strong hover:bg-surface-2">
+              <div className="mb-4 grid size-10 place-items-center rounded-lg bg-brand/10 text-brand transition group-hover:scale-110"><Icon className="size-5" /></div>
+              <h3 className="font-semibold">{title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="border-y border-line bg-surface/40">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-2">
+          <div>
+            <h2 className="text-3xl font-semibold tracking-tight">Your keys. Locked. Always working.</h2>
+            <p className="mt-3 text-muted">Bring free API keys from several providers. yt-analyzer encrypts each one and switches to the next key automatically when one hits its limit.</p>
+            <ul className="mt-8 space-y-4">
+              {[
+                [Lock, "Encrypted per user", "Each key is encrypted with a key unique to your account. Nobody can read it from the site or the database, and it's never shown again."],
+                [RefreshCw, "Automatic fallback", "Rate-limited, out of quota or invalid? The next key takes over without you noticing."],
+                [KeyRound, "Your own limits", "Set a daily limit and a priority for each key, and see its usage live."],
+                [ImageIcon, "Free image models", "Images come from free models that don't add a watermark."],
+              ].map(([Icon, t, d]) => {
+                const I = Icon as typeof Lock;
+                return (
+                  <li key={t as string} className="flex gap-3">
+                    <I className="mt-0.5 size-5 shrink-0 text-brand" />
+                    <div><div className="font-medium">{t as string}</div><div className="text-sm text-muted">{d as string}</div></div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <div className="grid content-center gap-3">
+            {steps.map((s) => (
+              <div key={s.n} className="flex items-start gap-4 rounded-2xl border border-line bg-surface p-5">
+                <span className="font-mono text-sm text-gradient">{s.n}</span>
+                <div><div className="font-semibold">{s.title}</div><div className="text-sm text-muted">{s.text}</div></div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 py-20 text-center sm:px-6">
+        <h2 className="text-3xl font-semibold tracking-tight">Ready to find your next hit?</h2>
+        <Link href="/register" className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-brand-gradient px-6 font-medium text-white shadow-xl shadow-brand/30 hover:brightness-110">
+          Create free account <ArrowRight className="size-4" />
+        </Link>
+      </section>
+
+      <footer className="border-t border-line">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-subtle sm:flex-row sm:px-6">
+          <Logo />
+          <span>Built for the AI Engineering course · {new Date().getFullYear()}</span>
+        </div>
       </footer>
     </div>
   );
