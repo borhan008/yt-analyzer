@@ -1,10 +1,11 @@
 """Supported providers and their text-generation calls."""
+import json
 import re
 
 import httpx
 
 from ..config import HTTP_TIMEOUT, MODELS
-from .errors import ProviderError, error_from_response
+from .errors import ProviderError, error_from_response, provider_message
 
 # category -> providers in that category
 PROVIDERS = {
@@ -172,31 +173,82 @@ def diagnose_cloudflare(key: str) -> str:
         return ("Cloudflare doesn't accept this token. Use an API token, not the Global API Key: Cloudflare dashboard → "
                 "Workers AI → Use REST API → Create a Workers AI API Token, then paste that token.")
     # Which accounts can this token see? Compare with the Account ID the user typed.
+    accounts: list[tuple[str, str]] | None = None  # None = Cloudflare wouldn't say
     try:
         listed = httpx.get(f"{CLOUDFLARE_API}", params={"per_page": 50},
                            headers={"Authorization": f"Bearer {token}"}, timeout=HTTP_TIMEOUT)
-        accounts = [(a.get("id", ""), a.get("name", "")) for a in listed.json().get("result") or []]             if listed.status_code == 200 else []
+        if listed.status_code == 200:
+            accounts = [(a.get("id", ""), a.get("name", "")) for a in listed.json().get("result") or []]
     except (httpx.HTTPError, ValueError, AttributeError):
-        accounts = []
+        pass
+    # Cloudflare's own answer for a tiny Workers AI call, so the user sees the exact reason.
+    said = ""
+    try:
+        probe = httpx.post(f"{CLOUDFLARE_API}/{account}/ai/run/@cf/meta/llama-3.1-8b-instruct",
+                           json={"prompt": "ok", "max_tokens": 1},
+                           headers={"Authorization": f"Bearer {token}"}, timeout=HTTP_TIMEOUT)
+        if probe.status_code == 200:
+            return ("Workers AI works with this token and Account ID on a test call. Try Test again; if the chosen "
+                    "model still fails, open Edit → Load available models and pick one from the list.")
+        said = provider_message(probe)
+    except (httpx.HTTPError, ValueError):
+        pass
+    tail = f" Cloudflare says: \"{said}\"." if said else ""
+
+    if accounts == []:
+        return ("The token is valid but isn't linked to any account. In Cloudflare → My Profile → API Tokens, edit the "
+                "token and under 'Account Resources' choose Include → your account (or All accounts), then save." + tail)
     if accounts and account.lower() not in {a.lower() for a, _ in accounts}:
         options = ", ".join(f"{name or 'account'} ({aid})" for aid, name in accounts[:3])
         return (f"The Account ID you entered isn't an account this token belongs to (it may be a Zone ID). "
-                f"This token works with: {options}. Paste that Account ID instead.")
+                f"This token works with: {options}. Open Edit and paste that Account ID instead." + tail)
     if accounts:
-        return ("The Account ID is right and the token is valid, but the token has no Workers AI permission. In Cloudflare → "
-                "My Profile → API Tokens, edit the token and add Account → Workers AI → Read (and Edit), or create a "
-                "new token from the 'Workers AI' template.")
-    return ("The token is valid, but it has no Workers AI access for this Account ID. Make sure you copied the Account ID "
-            "(not the Zone ID) from the same Cloudflare account, and that the token has the Workers AI permission "
-            "(the 'Workers AI' token template sets this up).")
+        return ("The Account ID is right and the token is valid, but the token has no Workers AI permission. Edit the "
+                "token and add Account → Workers AI → Read and Edit, or create a new token from the 'Workers AI' "
+                "template." + tail)
+    return ("The token is valid, but Cloudflare won't let it use Workers AI on this Account ID. Check: the Account ID "
+            "(not the Zone ID) is from Workers AI → Use REST API; the token has Account → Workers AI → Read and Edit; "
+            "and 'Account Resources' includes that account." + tail)
+
+
+def _cloudflare_native(account: str, token: str, model: str, prompt: str, system: str) -> str:
+    """Workers AI's main endpoint: POST /accounts/{id}/ai/run/{model}."""
+    body = {"messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+            "max_tokens": 4096}
+    try:
+        resp = httpx.post(f"{CLOUDFLARE_API}/{account}/ai/run/{model}", json=body,
+                          headers={"Authorization": f"Bearer {token}"}, timeout=HTTP_TIMEOUT)
+    except httpx.HTTPError as exc:
+        raise ProviderError("temporary", f"network: {exc.__class__.__name__}") from exc
+    if resp.status_code != 200:
+        raise error_from_response(resp)
+    try:
+        result = resp.json()["result"]
+    except (KeyError, ValueError) as exc:
+        raise ProviderError("temporary", "unexpected Cloudflare response") from exc
+    out = result.get("response") if isinstance(result, dict) else None
+    if isinstance(out, str):
+        return out
+    if isinstance(out, (dict, list)):  # some models already return parsed JSON
+        return json.dumps(out)
+    try:  # newer models answer in the OpenAI "choices" shape
+        return result["choices"][0]["message"]["content"] or ""
+    except (KeyError, IndexError, TypeError) as exc:
+        raise ProviderError("temporary", "unexpected Cloudflare response shape") from exc
 
 
 def _cloudflare_text(key: str, prompt: str, system: str, model: str) -> str:
     account, token = split_cloudflare_key(key)
-    # Workers AI's OpenAI-compatible endpoint. JSON mode isn't supported by every model,
-    # so (like OpenRouter) we ask for JSON in the prompt and parse/repair it ourselves.
-    return _openai_compatible(f"{CLOUDFLARE_API}/{account}/ai/v1/chat/completions", token,
-                              model, prompt, system, False)
+    # JSON mode isn't supported by every Workers AI model, so (like OpenRouter) we ask for JSON in the
+    # prompt and parse/repair it ourselves.
+    try:
+        return _cloudflare_native(account, token, model, prompt, system)
+    except ProviderError as err:
+        if err.kind in ("invalid", "rate_limit", "quota"):
+            raise  # the key/limits are the problem; the other endpoint won't help
+        # Some models are only served on the OpenAI-compatible endpoint.
+        return _openai_compatible(f"{CLOUDFLARE_API}/{account}/ai/v1/chat/completions", token,
+                                  model, prompt, system, False)
 
 
 def default_model(provider: str) -> str | None:

@@ -14,28 +14,49 @@ class FakeResp:
         return self._data
 
 
-def test_generate_text_calls_openai_compatible_endpoint(monkeypatch):
+def test_generate_text_uses_native_endpoint(monkeypatch):
     seen = {}
 
     def fake_post(url, json, headers, timeout):
-        seen.update(url=url, model=json["model"], auth=headers["Authorization"], fmt=json.get("response_format"))
-        return FakeResp(200, {"choices": [{"message": {"content": '{"ok": true}'}}]})
+        seen.update(url=url, auth=headers["Authorization"], body=json)
+        return FakeResp(200, {"result": {"response": '{"ok": true}'}, "success": True})
 
     monkeypatch.setattr(httpx, "post", fake_post)
     out = providers.generate_text("cloudflare_ai", "acc123:tok456", "hi", json_mode=True)
     assert out == '{"ok": true}'
-    assert seen["url"] == "https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1/chat/completions"
+    assert seen["url"] == "https://api.cloudflare.com/client/v4/accounts/acc123/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast"
     assert seen["auth"] == "Bearer tok456"  # only the token is sent, not the account id
-    assert seen["model"] == "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
-    assert seen["fmt"] is None  # JSON is requested in the prompt, not via response_format
+    assert seen["body"]["messages"][1]["content"] == "hi"
 
 
 def test_custom_model_is_used(monkeypatch):
     seen = {}
     monkeypatch.setattr(httpx, "post", lambda url, json, headers, timeout:
-                        seen.update(model=json["model"]) or FakeResp(200, {"choices": [{"message": {"content": "x"}}]}))
+                        seen.update(url=url) or FakeResp(200, {"result": {"response": "x"}}))
     providers.generate_text("cloudflare_ai", "a:b", "hi", model="@cf/qwen/qwen2.5-coder-32b-instruct")
-    assert seen["model"] == "@cf/qwen/qwen2.5-coder-32b-instruct"
+    assert seen["url"].endswith("/ai/run/@cf/qwen/qwen2.5-coder-32b-instruct")
+
+
+def test_falls_back_to_openai_compatible_endpoint(monkeypatch):
+    urls = []
+
+    def fake_post(url, json, headers, timeout):
+        urls.append(url)
+        if "/ai/run/" in url:
+            return FakeResp(400, {"errors": [{"code": 5007, "message": "No such model"}]})
+        return FakeResp(200, {"choices": [{"message": {"content": "hello"}}]})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    assert providers.generate_text("cloudflare_ai", "a:b", "hi") == "hello"
+    assert urls[1].endswith("/ai/v1/chat/completions")
+
+
+def test_rejected_key_keeps_cloudflare_message(monkeypatch):
+    monkeypatch.setattr(httpx, "post", lambda url, json, headers, timeout:
+                        FakeResp(403, {"errors": [{"code": 10000, "message": "Authentication error"}]}))
+    with pytest.raises(ProviderError) as e:
+        providers.generate_text("cloudflare_ai", "a:b", "hi")
+    assert e.value.kind == "invalid" and "Authentication error (code 10000)" in e.value.message
 
 
 def test_bad_key_format_is_invalid():
@@ -75,7 +96,11 @@ def test_diagnose_swapped_fields():
     assert "swapped" in providers.diagnose_cloudflare(f"sometoken_ABC:{ACC}")
 
 
-def fake_cloudflare(active: bool, accounts: list | None):
+def fake_cloudflare(active: bool, accounts: list | None, monkeypatch=None):
+    if monkeypatch:  # the diagnosis also makes one tiny Workers AI call
+        monkeypatch.setattr(httpx, "post", lambda url, json, headers, timeout:
+                            FakeResp(403, {"errors": [{"code": 10000, "message": "Authentication error"}]}))
+
     def get(url, headers, timeout, params=None):
         if url.endswith("/tokens/verify"):
             return FakeResp(200, {"result": {"status": "active"}}) if active else FakeResp(401, {"success": False})
@@ -85,14 +110,17 @@ def fake_cloudflare(active: bool, accounts: list | None):
 
 @pytest.mark.parametrize("active, accounts, expected", [
     (False, None, "doesn't accept this token"),
+    (True, [], "isn't linked to any account"),
     (True, [{"id": "ffffffffffffffffffffffffffffffff", "name": "Borhan"}], "may be a Zone ID"),
     (True, [{"id": ACC, "name": "Borhan"}], "no Workers AI permission"),
-    (True, None, "not the Zone ID"),
+    (True, None, "Account Resources"),
 ])
 def test_diagnose_token(monkeypatch, active, accounts, expected):
-    monkeypatch.setattr(httpx, "get", fake_cloudflare(active, accounts))
+    monkeypatch.setattr(httpx, "get", fake_cloudflare(active, accounts, monkeypatch))
     msg = providers.diagnose_cloudflare(f"{ACC}:tok")
     assert expected in msg
+    if active:
+        assert "Authentication error (code 10000)" in msg  # Cloudflare's own words are shown
     if accounts and accounts[0]["id"] != ACC:
         assert accounts[0]["id"] in msg  # tells the user the right Account ID
 
@@ -105,7 +133,7 @@ def test_key_test_shows_diagnosis(auth_client, monkeypatch):
         raise ProviderError("invalid", "HTTP 403: key rejected")
 
     monkeypatch.setattr(keys_router, "generate_text", rejected)
-    monkeypatch.setattr(httpx, "get", fake_cloudflare(True, [{"id": ACC, "name": "Me"}]))
+    monkeypatch.setattr(httpx, "get", fake_cloudflare(True, [{"id": ACC, "name": "Me"}], monkeypatch))
     r = auth_client.post(f"/api/keys/{k['id']}/test").json()
     assert r["ok"] is False and "no Workers AI permission" in r["error"]
 
