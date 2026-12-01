@@ -3,14 +3,18 @@
 **An AI growth studio for YouTube creators.** Track your channel and your competitors, find the videos that *boom*,
 and turn them into video ideas, a weekly plan and a daily post, all on your own free AI keys with automatic fallback.
 
+[![Live demo](https://img.shields.io/badge/Live_demo-yt--analyzer--five.vercel.app-ff3b4e?style=for-the-badge&logo=vercel&logoColor=white)](https://yt-analyzer-five.vercel.app)
 ![CI/CD](https://github.com/borhan008/yt-analyzer/actions/workflows/ci-cd.yml/badge.svg)
+
+### 🔗 [View the live app → yt-analyzer-five.vercel.app](https://yt-analyzer-five.vercel.app)
+Create a free account, add a free AI key (Groq, Gemini or Cloudflare) and a few channels, and try it.
 
 > Built by **brhn**. AI tools were used during development; see [AI-USAGE.md](AI-USAGE.md).
 
 | | |
 |---|---|
 | **Built by** | brhn |
-| **Live demo** | https://yt-analyzer-five.vercel.app |
+| **Live app** | [yt-analyzer-five.vercel.app](https://yt-analyzer-five.vercel.app) |
 | **Repository** | https://github.com/borhan008/yt-analyzer |
 
 ---
@@ -23,6 +27,8 @@ and turn them into video ideas, a weekly plan and a daily post, all on your own 
 
 <p align="center">
   🎬 <a href="docs/demo/yt-analyzer-demo.mp4"><b>Watch the full-quality demo video (MP4, 1 min)</b></a>
+  &nbsp;·&nbsp;
+  🔗 <a href="https://yt-analyzer-five.vercel.app"><b>Try the live app</b></a>
 </p>
 
 Everything in the demo is real output from the running app: a real channel and a competitor, analyzed with a free
