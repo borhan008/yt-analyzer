@@ -45,6 +45,7 @@ the "AI engineering" part of the project:
 | 5. Images | (from plan) | Cloudflare → Hugging Face → Pollinations fallback + keyless | **The AI's earlier claim was wrong:** a real test showed anonymous Pollinations adds a logo. We documented it, label it in the UI, and recommend free keys for clean images |
 | 6. Daily post | (from plan) | Post + image, once per day, Vercel Cron endpoint protected by `CRON_SECRET` | Tests for "one post per day" and cron auth |
 | 7. Polish | n/a | Fixed wrapping buttons, hid "0 lifetime views" for keyless channels | Found during the browser check |
+| 8. Models per key | *"key added but there should be something to add model, even multiple model in one api, edit them"* (my request after adding a real key) | `models` list on each key, per-model fallback inside a key before the next key, model list from the provider, per-model test, edit panel on the keys page | 8 new tests (69 total); added, reordered and saved models in the browser; a rejected key stops after the first model |
 
 **Note:** real AI generation wasn't run during development (no AI key in the dev environment). The flows were tested
 with a fake LLM in `tests/test_ai_features.py` and with sample data in the browser. Add a Gemini or Groq key to try it for real.

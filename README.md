@@ -49,7 +49,7 @@ free keys so the app keeps working when one hits its limit.
 |:---:|---|---|
 | ✅ | **Login & registration** | Email + password (bcrypt), HTTP-only session cookie. |
 | ✅ | **Encrypted API key vault** | Add YouTube / Gemini / Groq / OpenRouter / OpenAI keys. Encrypted per user; only a masked hint is ever shown. |
-| ✅ | **Auto-fallback router** | Keys are tried in priority order; rate-limited, out-of-quota or invalid keys are skipped automatically. Per-key daily limits and usage tracking. |
+| ✅ | **Auto-fallback router** | Keys are tried in priority order; rate-limited, out-of-quota or invalid keys are skipped automatically. Per-key daily limits and usage tracking. Each AI key can hold **several models** (e.g. a strong one, then a fast one), tried in order before moving to the next key. |
 | ✅ | **Channel tracking** | Add channels by URL, `@handle` or ID. Mark one as *my channel*. |
 | ✅ | **No YouTube key needed** | Without a key (or when all keys fail), channels load from YouTube's public RSS feed and channel page, marked as *Limited data*. A free key unlocks full data. |
 | ✅ | **Channel analytics** | Median/average views, upload frequency, best weekday, engagement, shorts vs long-form. |
@@ -174,7 +174,8 @@ yt-analyzer never removes watermarks itself.
 ```
 for key in user's keys (by priority):
     skip if disabled, invalid, cooling down, or over its daily limit
-    try the request
+    for model in key's models (or the provider default):
+      try the request   (invalid key → skip this key's other models)
       ✓ success      → count usage, return result
       ✗ rate limit   → cool down 2 min, try next key
       ✗ quota used   → cool down until midnight UTC, try next key
@@ -182,7 +183,12 @@ for key in user's keys (by priority):
       ✗ provider down→ cool down 30 s, try next key
 all failed → clear error listing what happened with each key
 ```
-Code: [`backend/services/router.py`](backend/services/router.py) · Tests: [`tests/test_router.py`](tests/test_router.py)
+Code: [`backend/services/router.py`](backend/services/router.py) · Tests: [`tests/test_router.py`](tests/test_router.py), [`tests/test_models_per_key.py`](tests/test_models_per_key.py)
+
+**Models per key.** On the API keys page, click **Models** on an AI key to add, remove and reorder models
+(up to 10). **Load available models** asks the provider which models the key can use (for OpenRouter only the
+free `:free` models). **Test** checks every model and marks each one ✓ or ✗. The last model that answered is
+highlighted, and AI results show which `provider · model` produced them.
 
 ## Run it locally
 

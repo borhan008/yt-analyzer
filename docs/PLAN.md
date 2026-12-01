@@ -62,6 +62,10 @@ Goal: the AI features that make it more than a dashboard, then ship.
 **Day 2 result:** all 9 build tasks done and committed one feature per commit; 59 backend tests. Deploying and
 screenshots are left for the student (they deploy themselves).
 
+**Added after Day 2 (student request):** several models per AI key, editable on the keys page. The router
+tries each model of a key in order, then moves to the next key. Commits: `feat(keys): support multiple models
+per AI key…` and `feat(ui): edit keys and their model lists…`.
+
 **Change from the original plan:** anonymous Pollinations images carry a small logo. Found while testing, so
 Cloudflare / Hugging Face / Pollinations-with-token are the clean options, and keyless images are labelled.
 

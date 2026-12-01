@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ExternalLink, FlaskConical, KeyRound, Lock, Plus, ShieldCheck, Trash2 } from "lucide-react";
-import { api, type ApiKey, type Provider } from "@/lib/api";
+import { Check, Cpu, ExternalLink, FlaskConical, KeyRound, Lock, Pencil, Plus, ShieldCheck, Trash2, X } from "lucide-react";
+import { api, type ApiKey, type ModelTest, type Provider } from "@/lib/api";
 import { cn, timeAgo } from "@/lib/utils";
+import { KeyEditor } from "@/components/key-editor";
 import { Alert, Badge, Button, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, Spinner } from "@/components/ui";
 
 const statusTone = { active: "good", rate_limited: "warn", invalid: "bad", error: "warn", untested: "neutral" } as const;
@@ -18,6 +19,8 @@ export default function KeysPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
   const [flash, setFlash] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [modelTests, setModelTests] = useState<Record<number, ModelTest[]>>({});
 
   const load = useCallback(() => api<ApiKey[]>("/keys").then(setKeys), []);
 
@@ -53,8 +56,13 @@ export default function KeysPage() {
     setBusy(id);
     setFlash(null);
     try {
-      const r = await api<{ ok: boolean; error?: string }>(`/keys/${id}/test`, { method: "POST" });
-      setFlash(r.ok ? { tone: "good", text: "Key works." } : { tone: "bad", text: r.error ?? "Key failed" });
+      const r = await api<{ ok: boolean; error?: string; models?: ModelTest[] }>(`/keys/${id}/test`, { method: "POST" });
+      if (r.models) setModelTests((t) => ({ ...t, [id]: r.models! }));
+      const okCount = r.models?.filter((m) => m.ok).length ?? 0;
+      const text = r.models && r.models.length > 1
+        ? `${okCount} of ${r.models.length} models work.`
+        : r.ok ? "Key works." : r.error ?? "Key failed";
+      setFlash({ tone: r.ok ? "good" : "bad", text });
       await load();
     } finally {
       setBusy(null);
@@ -169,7 +177,8 @@ export default function KeysPage() {
               ) : (
                 <ul className="divide-y divide-line">
                   {g.items.map((k, i) => (
-                    <li key={k.id} className={cn("flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center", !k.enabled && "opacity-50")}>
+                    <li key={k.id} className={cn("px-5 py-4", !k.enabled && "opacity-50")}>
+                    <div className="flex flex-col gap-3 md:flex-row md:items-center">
                       <div className="flex min-w-0 flex-1 items-center gap-3">
                         <span className="grid size-7 shrink-0 place-items-center rounded-md bg-white/5 font-mono text-xs text-muted">{i + 1}</span>
                         <div className="min-w-0">
@@ -185,6 +194,24 @@ export default function KeysPage() {
                             <span>Total: {k.total_usage}</span>
                             <span>Used {timeAgo(k.last_used_at)}</span>
                           </div>
+                          {k.category === "text" && (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+                              <Cpu className="size-3.5 text-subtle" />
+                              {(k.models?.length ? k.models : [k.default_model ?? "default"]).map((m) => {
+                                const t = modelTests[k.id]?.find((x) => x.model === m);
+                                return (
+                                  <span key={m} title={t?.error ?? (m === k.last_model ? "Last used" : undefined)}
+                                    className={cn("inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono",
+                                      t ? (t.ok ? "border-good/30 text-good" : "border-bad/30 text-bad") : "border-line text-muted",
+                                      m === k.last_model && !t && "border-brand/40 text-fg")}>
+                                    {t && (t.ok ? <Check className="size-3" /> : <X className="size-3" />)}
+                                    {m}
+                                  </span>
+                                );
+                              })}
+                              {!k.models?.length && <span className="text-subtle">(default)</span>}
+                            </div>
+                          )}
                           {k.last_error && <div className="mt-1 truncate text-xs text-bad/80" title={k.last_error}>{k.last_error}</div>}
                         </div>
                       </div>
@@ -192,9 +219,17 @@ export default function KeysPage() {
                         <Button size="sm" variant="secondary" loading={busy === k.id} onClick={() => testKey(k.id)}>
                           <FlaskConical className="size-3.5" /> Test
                         </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setEditing(editing === k.id ? null : k.id)}>
+                          <Pencil className="size-3.5" /> {k.category === "text" ? "Models" : "Edit"}
+                        </Button>
                         <Button size="sm" variant="ghost" onClick={() => toggle(k)}>{k.enabled ? "Disable" : "Enable"}</Button>
                         <Button size="sm" variant="ghost" onClick={() => remove(k)} aria-label="Delete key"><Trash2 className="size-3.5" /></Button>
                       </div>
+                    </div>
+                    {editing === k.id && (
+                      <KeyEditor k={k} onCancel={() => setEditing(null)}
+                        onSaved={async () => { setEditing(null); setModelTests((t) => ({ ...t, [k.id]: [] })); await load(); }} />
+                    )}
                     </li>
                   ))}
                 </ul>

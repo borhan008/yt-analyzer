@@ -56,7 +56,13 @@ export type ApiKey = {
   total_usage: number;
   last_error: string | null;
   last_used_at: string | null;
+  /** Models tried in order on this key (text keys only). Empty = provider default. */
+  models: string[] | null;
+  default_model: string | null;
+  last_model: string | null;
 };
+
+export type ModelTest = { model: string; ok: boolean; error?: string };
 
 export type VideoStat = {
   id: number;
