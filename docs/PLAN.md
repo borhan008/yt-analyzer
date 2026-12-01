@@ -108,6 +108,11 @@ mark videos done, and see the week's progress update.
 - `Post(id, user_id, date, text, image_url, provider, created_at)`
 - `AnalysisCache(channel_id, kind, content JSON, created_at)`
 
+## Next increments (requested by the student)
+Video generator → voice generator → automatic YouTube upload → weekly autopilot
+(finder → research & select → script → voice → video → creator review → upload). Details and a diagram are in the
+README's *Future roadmap*.
+
 ## Risks
 
 | Risk | Mitigation |

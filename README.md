@@ -16,32 +16,212 @@ and turn them into video ideas, a weekly plan and a daily post, all on your own 
 
 ---
 
+## Demo
+
+<p align="center">
+  <img src="docs/demo/yt-analyzer-demo.gif" alt="yt-analyzer demo: landing, dashboard, channel AI analysis, compare, video ideas, weekly plan with a generated script, daily post, API keys with multiple models" width="100%">
+</p>
+
+<p align="center">
+  🎬 <a href="docs/demo/yt-analyzer-demo.mp4"><b>Watch the full-quality demo video (MP4, 1 min)</b></a>
+</p>
+
+Everything in the demo is real output from the running app: a real channel and a competitor, analyzed with a free
+Groq key (`openai/gpt-oss-120b`, with `gpt-oss-20b` as the backup model on the same key).
+
+| Dashboard | AI channel analysis | Compare with competitors |
+|---|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Channel](docs/screenshots/channel.png) | ![Compare](docs/screenshots/compare.png) |
+| **Video ideas** | **Weekly plan** | **Generated script** |
+| ![Ideas](docs/screenshots/ideas.png) | ![Weekly plan](docs/screenshots/weekly.png) | ![Script](docs/screenshots/script.png) |
+| **Daily post + image** | **Encrypted keys, several models per key** | **Landing page** |
+| ![Daily post](docs/screenshots/daily-post.png) | ![API keys](docs/screenshots/keys.png) | ![Landing](docs/screenshots/landing.png) |
+
+---
+
 ## Table of contents
 1. [The problem](#the-problem)
-2. [Features](#features)
+2. [How yt-analyzer solves it](#how-yt-analyzer-solves-it)
 3. [How it works](#how-it-works)
-4. [Tech stack](#tech-stack)
-5. [Security: how API keys are protected](#security-how-api-keys-are-protected)
-6. [YouTube data: with or without a key](#youtube-data-with-or-without-a-key)
-7. [Auto-fallback between API keys](#auto-fallback-between-api-keys)
-8. [Run it locally](#run-it-locally)
-9. [Environment variables](#environment-variables)
-10. [CI/CD and deployment](#cicd-and-deployment)
-11. [API reference](#api-reference)
-12. [Project structure](#project-structure)
-13. [Roadmap](#roadmap)
-14. [Limitations](#limitations)
+4. [How it makes creators faster](#how-it-makes-creators-faster)
+5. [Why it's better than the alternatives](#why-its-better-than-the-alternatives)
+6. [Features](#features)
+7. [How I built it](#how-i-built-it)
+8. [Tech stack: what we used](#tech-stack-what-we-used)
+9. [Security: how API keys are protected](#security-how-api-keys-are-protected)
+10. [YouTube data: with or without a key](#youtube-data-with-or-without-a-key)
+11. [AI features](#ai-features)
+12. [Auto-fallback between API keys](#auto-fallback-between-api-keys)
+13. [Run it locally](#run-it-locally)
+14. [Environment variables](#environment-variables)
+15. [CI/CD and deployment](#cicd-and-deployment)
+16. [API reference](#api-reference)
+17. [Project structure](#project-structure)
+18. [Future roadmap](#future-roadmap)
+19. [Limitations](#limitations)
 
 ---
 
 ## The problem
-Small creators guess. They don't know which topics work in their niche, when to post, or what to make next.
-Big creators have analysts; small ones have nothing. Free AI APIs exist, but each has tight rate limits,
-so one key alone isn't reliable.
+Small YouTube creators mostly **guess**:
 
-**yt-analyzer** studies real channel data, finds *outlier* videos (the ones that got far more views than the
-channel's usual), and uses AI to turn those patterns into concrete next steps. It spreads AI work across several
-free keys so the app keeps working when one hits its limit.
+- **What should I make next?** They don't know which topics are working in their niche right now.
+- **Why did that one video blow up?** One video gets 20× the usual views, but nothing tells them why or how to repeat it.
+- **What are competitors doing better?** Checking 5 channels by hand, video by video, takes hours.
+- **Planning and writing are slow.** Turning a vague idea into a script, titles, a thumbnail idea and a description
+  takes a whole evening per video.
+- **Staying active is tiring.** A community post every day is one more thing to write.
+- **AI tools are expensive or unreliable.** Paid tools cost a monthly fee, free AI keys hit rate limits quickly, and
+  a generic chatbot knows nothing about *your* channel.
+
+Big creators have analysts and writers. Small creators have none of that.
+
+## How yt-analyzer solves it
+
+| Problem | What yt-analyzer does |
+|---|---|
+| "What should I make next?" | **Video ideas** in 3 groups: 🔥 *booming* (built on real outlier videos), ✨ *something new*, 🎯 *for your channel*. Each comes with a hook, a reason and a boom score |
+| "Why did that video blow up?" | **Boom detection** finds outliers (views ÷ channel median). **AI channel analysis** explains the content pillars, title patterns and what drives the outliers |
+| "What are competitors doing better?" | **Compare** puts you next to every competitor and lists topic gaps, each backed by a real competitor video and its views |
+| Planning and writing are slow | **Weekly plan**: pick how many videos, choose from AI suggestions, set length / tone / language, and get full saved scripts with titles, B-roll notes, a thumbnail idea and a description. Tick videos off as you publish |
+| Staying active is tiring | **Daily post**: a community post and a matching image, created automatically every morning |
+| AI is expensive or unreliable | Bring your **own free keys** (Gemini, Groq, OpenRouter…). You can add several keys and **several models per key**, with **automatic fallback** when one hits a limit. Keys are **encrypted** per user |
+| No YouTube API key | Works **without one**, using YouTube's public feed (limited data). A free key unlocks full data |
+
+## How it works
+
+### Architecture
+
+```mermaid
+flowchart LR
+  U["Browser<br/>Next.js 15 UI"] -->|"/api/* + session cookie"| A["FastAPI<br/>Vercel Python function"]
+  A --> DB[("Postgres (Neon)<br/>SQLite locally")]
+  A --> AN["Analytics engine<br/>medians, outliers, boom score<br/>pure Python, no AI cost"]
+  A --> R{"Fallback router"}
+  R -->|"key 1 → key 2"| YT["YouTube Data API"]
+  R -.->|"no key / all failed"| RSS["Public RSS feed<br/>+ channel page"]
+  R -->|"key → model → next key"| AI["Gemini · Groq · OpenRouter · OpenAI"]
+  R -->|"key → keyless"| IMG["Cloudflare · Hugging Face · Pollinations"]
+  C["Vercel Cron<br/>daily 06:00 UTC"] -->|"daily post"| A
+  GH["GitHub Actions<br/>lint + tests + build"] -->|"deploy when green"| V["Vercel"]
+```
+
+### What the user does
+
+```mermaid
+flowchart TD
+  A["Register / log in"] --> B["Add free API keys<br/>encrypted"]
+  B --> C["Add my channel + competitors"]
+  C --> D["Dashboard & boom detection<br/>instant, computed in Python"]
+  D --> E["AI channel analysis"]
+  D --> F["Compare with competitors"]
+  D --> G["Video ideas"]
+  G --> H["Weekly plan:<br/>choose count → pick ideas → script options"]
+  H --> I["Full scripts generated & saved"]
+  I --> J["Record, publish, mark done → progress"]
+  D --> K["Daily post + image<br/>automatic every morning"]
+```
+
+### What happens on one AI request
+
+```mermaid
+sequenceDiagram
+  participant UI as Next.js UI
+  participant API as FastAPI
+  participant AN as Analytics
+  participant R as Fallback router
+  participant LLM as AI provider
+  participant DB as Database
+  UI->>API: POST /api/ideas/generate {count: 9}
+  API->>DB: load my channel, competitors, videos
+  API->>AN: medians, outliers, best day, shorts vs long
+  AN-->>API: compact facts (real titles + numbers)
+  API->>R: grounded prompt, ask for JSON
+  loop each key by priority, each model on the key
+    R->>LLM: request
+    alt 429 / quota / down / invalid JSON
+      LLM-->>R: error, so cool down and try the next model or key
+    else success
+      LLM-->>R: JSON
+    end
+  end
+  R-->>API: parsed JSON + "groq · gpt-oss-120b"
+  API->>DB: save ideas (never pay twice for the same answer)
+  API-->>UI: ideas
+```
+
+### Auto-fallback: why it never gets stuck
+
+```mermaid
+flowchart TD
+  S["AI request"] --> K{"Next usable key?<br/>enabled, not cooling down,<br/>under daily limit"}
+  K -->|"none left"| X["Clear error listing what<br/>happened with each key"]
+  K -->|"yes"| M{"Next model<br/>on this key?"}
+  M -->|"no more models"| K
+  M -->|"yes"| T["Call provider"]
+  T -->|"✓ valid JSON"| OK["Save result, count usage,<br/>remember the model"]
+  T -->|"429 rate limit"| M
+  T -->|"quota used up"| M
+  T -->|"invalid JSON"| M
+  T -->|"invalid key"| K
+```
+
+### Weekly plan flow
+
+```mermaid
+flowchart LR
+  A["How many videos<br/>this week? 1–7"] --> B["AI suggests more than needed:<br/>🔥 booming · ✨ new · 🎯 for you"]
+  B --> C["User marks the ones they want"]
+  C --> D["Script options:<br/>length · tone · language ·<br/>audience · hook · B-roll · CTA"]
+  D --> E["One script per request<br/>fits the serverless 60 s limit"]
+  E --> F["Saved: titles, script,<br/>thumbnail idea, description, tags"]
+  F --> G["planned → scripted → done"]
+  G --> H["Weekly progress ring + history"]
+```
+
+**Boom score** = `video views / channel median views`. A score of 2 or more marks an outlier: proof the topic or
+format reached beyond the channel's normal audience.
+
+**Grounding.** The AI never sees raw data dumps. Python computes the numbers first and sends a compact summary
+(medians, outlier titles with views, recent titles). Prompts stay small and fast, and answers quote real data instead
+of inventing it.
+
+## How it makes creators faster
+
+| Task | By hand | With yt-analyzer |
+|---|---|---|
+| Check 5 competitors' recent videos and spot what broke out | ~1–2 hours of scrolling | Instant: boom detection on the dashboard |
+| Work out what a channel does well | ~1 hour of watching and notes | ~3 s: AI channel analysis, saved |
+| Find topic gaps vs competitors | ~1–2 hours | ~4 s: Compare, with evidence for each gap |
+| Come up with grounded video ideas | ~1 hour of brainstorming | ~6 s for 6–9 ideas |
+| Write a 5-minute script with titles and a description | ~2–3 hours | ~5 s for a first draft (811 words in our test) |
+| Write a daily community post with an image | ~15 min a day | Automatic every morning |
+
+The "by hand" times are rough estimates. The yt-analyzer times were measured in the real-key test (Groq,
+`gpt-oss-120b`).
+
+**Why it's fast under the hood**
+- **Numbers without AI.** Analytics run in Python in milliseconds; AI is only used where it adds judgment.
+- **Small prompts.** Only compact facts are sent, so models answer in seconds.
+- **Everything is cached.** Analyses, ideas, scripts, posts and images are saved, so reopening them costs nothing.
+- **No waiting on limits.** When a key or model hits a limit, the next one answers right away instead of failing.
+- **One script per request.** Each call stays well inside serverless time limits, and the UI shows progress as each script finishes.
+- **Cheap YouTube sync.** About 3 API quota units per channel, or zero with the keyless feed.
+
+## Why it's better than the alternatives
+
+| | Generic AI chatbot | Paid creator tools (extensions / SaaS) | **yt-analyzer** |
+|---|---|---|---|
+| Knows your channel's real numbers | ❌ you paste data by hand | ✅ | ✅ |
+| Learns from competitors' outliers | ❌ | partly | ✅ boom score + AI explanation |
+| Ideas → weekly plan → saved scripts in one flow | ❌ | rarely | ✅ |
+| Automatic daily post + image | ❌ | ❌ | ✅ |
+| Cost | subscription for the best models | monthly subscription for full features | **free**, on your own free keys |
+| Survives rate limits | ❌ | n/a | ✅ several keys, several models per key, auto-fallback |
+| Your keys stay private | n/a | n/a | ✅ encrypted per user, never shown again |
+| Open source, self-hostable | ❌ | ❌ | ✅ |
+
+This compares the general approaches, not every feature of any one product.
 
 ## Features
 
@@ -64,40 +244,33 @@ free keys so the app keeps working when one hits its limit.
 
 > Built in two days; see [docs/PLAN.md](docs/PLAN.md) for the breakdown.
 
-<!-- Add screenshots after deploying:
-![Dashboard](docs/screenshots/dashboard.png)
-![Channel](docs/screenshots/channel.png)
-![API keys](docs/screenshots/keys.png)
--->
+## How I built it
 
-## How it works
+This is a course project for **AI Engineering**. I used AI as a pair programmer and as a "senior product manager",
+but I made the product decisions, tested everything, and committed each feature separately. The full log is in
+[AI-USAGE.md](AI-USAGE.md).
 
-```mermaid
-flowchart LR
-  U[Browser<br/>Next.js UI] -->|/api/* + session cookie| A[FastAPI<br/>Vercel Python function]
-  A --> DB[(Postgres<br/>Neon)]
-  A --> R{Fallback router}
-  R -->|key 1 → 2| YT[YouTube Data API]
-  R -.no key / all failed.-> RSS[Public RSS feed<br/>+ channel page]
-  R -->|key 1 → 2 → 3| AI[Gemini / Groq / OpenRouter / OpenAI]
-  R -->|key 1 → 2 → keyless| IMG[Cloudflare / Hugging Face / Pollinations]
-  C[Vercel Cron<br/>daily 06:00 UTC] -->|daily post| A
-```
+1. **Idea → product.** I started from a real problem (small creators guessing what to make) and described the product
+   I wanted: channel tracking, competitor analysis, "what can boom", video ideas, a weekly plan, a daily post with an
+   image, encrypted API keys with auto-fallback, login, and a professional UI.
+2. **Plan first, no code.** I asked the AI to act as a senior PM and split the work into **Day 1 (foundation)** and
+   **Day 2 (AI features)**, with a task table, data model, risks and a "done when" for each part
+   ([docs/PLAN.md](docs/PLAN.md)).
+3. **CI/CD from day one.** GitHub Actions runs lint, tests and the build on every push; only green builds deploy to Vercel.
+4. **Day 1:** auth, encrypted key vault, fallback router, YouTube client, analytics, dashboard and channel pages.
+   When I asked whether a YouTube API key was really needed, we made it **optional**, with a keyless fallback.
+5. **My weekly-plan spec.** I described exactly how the weekly plan should work: choose the count, the AI suggests
+   booming / new / for-you ideas, I mark the ones I want, set script options such as length, generate and save,
+   mark done, and see progress. It went into the plan and was built as specified.
+6. **Day 2:** AI analysis, compare, ideas, weekly plan, image providers, daily post with cron.
+7. **Testing with my real key.** After adding a Groq key I asked for **several models per key**, editable in the UI.
+   The real-key run then found two bugs (a rate-limit cooldown issue and speech models in the model list), which were fixed.
+8. **Honesty checks.** When the AI claimed free Pollinations images had no watermark, a real test showed a logo.
+   The code, UI and docs were corrected.
 
-1. The user adds API keys (optional for YouTube, needed for AI). The backend encrypts them and stores only ciphertext.
-2. The user adds channels. The backend pulls channel stats and recent videos: from the YouTube Data API if the user
-   has a working key (50 videos), otherwise from YouTube's public feed (15 videos). See [YouTube data: with or without a key](#youtube-data-with-or-without-a-key).
-3. Analytics (median, outliers, best day, and so on) are computed in Python, so no AI cost there.
-4. AI features send a compact summary of those numbers (medians, outlier titles + views, recent titles) to an LLM
-   through the fallback router and ask for **JSON**. If a model returns invalid JSON, the router tries the next
-   provider, so one flaky model doesn't break the feature.
-5. Results are saved: AI analyses are cached, ideas, scripts, posts and images are stored, so nothing is lost and
-   quota isn't spent twice.
+**In numbers:** 70 backend tests · one commit per feature · a two-day plan with both days done.
 
-**Boom score** = `video views / channel median views`. A score ≥ 2 marks an outlier: proof the topic or format
-resonated beyond the channel's normal audience.
-
-## Tech stack
+## Tech stack: what we used
 
 | Layer | Choice | Why |
 |---|---|---|
@@ -107,7 +280,11 @@ resonated beyond the channel's normal audience.
 | Auth | bcrypt + JWT in an HTTP-only cookie | No third-party auth needed |
 | Crypto | `cryptography` Fernet + HKDF per-user keys | Standard, audited library |
 | AI | Gemini, Groq, OpenRouter, OpenAI (user's own keys) | Free tiers + fallback |
+| Images | Cloudflare Workers AI / Hugging Face FLUX, Pollinations | Free, with a keyless fallback |
+| Scheduling | Vercel Cron | Daily post without running a server |
 | CI/CD | GitHub Actions → Vercel CLI | Tests gate every deploy |
+| Testing | pytest (70 tests with a fake LLM), ruff, ESLint, TypeScript | Fast; no real keys needed in CI |
+| AI assistance | Claude (Claude Code) as pair programmer and PM | See [AI-USAGE.md](AI-USAGE.md) |
 
 ## Security: how API keys are protected
 
@@ -258,8 +435,9 @@ Interactive docs at `/api/docs`. Main endpoints:
 | POST | `/api/auth/register` · `/api/auth/login` · `/api/auth/logout` | Account & session |
 | GET | `/api/auth/me` | Current user |
 | GET / POST | `/api/keys` | List (masked) / add encrypted key |
-| PATCH / DELETE | `/api/keys/{id}` | Update label, priority, limit, enabled / delete |
-| POST | `/api/keys/{id}/test` | Make one small real call to check the key |
+| PATCH / DELETE | `/api/keys/{id}` | Update label, priority, limit, enabled, models / delete |
+| POST | `/api/keys/{id}/test` | Make one small real call to check the key (each model on AI keys) |
+| GET | `/api/keys/{id}/models` | Models this key can use, from the provider |
 | GET / POST | `/api/channels` | List / add channel (`{query, is_mine}`) |
 | GET / PATCH / DELETE | `/api/channels/{id}` | Channel + analytics / set "mine" / remove |
 | POST | `/api/channels/{id}/refresh` | Re-sync stats and videos |
@@ -301,9 +479,44 @@ tests/                    pytest suite
 docs/PLAN.md              product plan & task breakdown
 ```
 
-## Roadmap
-Both days are done; see [docs/PLAN.md](docs/PLAN.md). Ideas for later: streaming script generation, publishing
-posts to Telegram, per-video performance tracking after upload, team accounts.
+## Future roadmap
+
+Both planned days are done (see [docs/PLAN.md](docs/PLAN.md)). The next big step is going from *"tells you what to
+make"* to *"helps make and publish it"*.
+
+| Increment | What it adds | Possible free / low-cost tools |
+|---|---|---|
+| 🎬 **Video generator** | Turn a saved script into a draft video: scenes from the script's `[B-ROLL]` notes, generated images or stock clips, captions, and the voiceover on top | FLUX images + Ken-Burns motion, open text-to-video models, stock footage APIs, FFmpeg |
+| 🎙️ **Voice generator** | Read the script aloud in a chosen voice and language (including Bangla), with natural pauses | Open TTS models (e.g. Piper, Kokoro), provider TTS APIs on the user's own keys |
+| ⬆️ **Automatic YouTube upload** | Upload the finished video with the generated title, description, tags and thumbnail; schedule it for the channel's best weekday | YouTube Data API `videos.insert` with OAuth (the user signs in with Google) |
+| 🤖 **Weekly autopilot** | The whole pipeline on a schedule, with the creator approving at each step (below) | Vercel Cron / a background worker + everything above |
+
+### Autopilot pipeline
+
+```mermaid
+flowchart LR
+  A["🔎 Weekly finder<br/>new outliers in the niche"] --> B["🧪 Research & select<br/>check facts, score ideas,<br/>pick the best N"]
+  B --> C["✍️ Generate script<br/>titles, script,<br/>description, tags"]
+  C --> D["🎙️ Voice generator<br/>voiceover"]
+  D --> E["🎬 Video generator<br/>scenes, captions, music"]
+  E --> F["🖼️ Thumbnail<br/>image + text"]
+  F --> G{"👤 Creator review<br/>approve / edit"}
+  G -->|"approved"| H["⬆️ Upload to YouTube<br/>scheduled for best day"]
+  G -->|"changes"| C
+  H --> I["📈 Track performance<br/>feeds next week's finder"]
+  I --> A
+```
+
+**Design rules for the autopilot**
+- **The creator stays in control.** Nothing is published without approval, because a channel's reputation is on the line.
+- **Same fallback idea everywhere.** Voice, video and image providers get the same key → model → next key fallback as text.
+- **Long jobs run in the background.** Video rendering doesn't fit a 60 s serverless call, so it needs a job queue
+  and a worker, with progress shown in the UI.
+- **Respect YouTube's rules.** Uploads use official OAuth and follow YouTube's policies on AI-generated content
+  (disclosure labels where required).
+
+**Smaller ideas:** streaming script generation, posting the daily post to Telegram / X, tracking each video's
+performance after upload, team accounts, and a Bangla-first UI.
 
 ## Limitations
 - The YouTube Data API free quota is 10,000 units/day per key; one channel sync costs about 3 units.
