@@ -7,7 +7,7 @@ from ..db import get_db
 from ..deps import get_current_user
 from ..models import ApiKey, User, iso
 from ..security import decrypt_secret, encrypt_secret, mask_secret
-from ..services import youtube
+from ..services import images, youtube
 from ..services.errors import ProviderError
 from ..services.providers import PROVIDERS, generate_text
 from ..services.router import is_available, record_failure, record_success
@@ -80,6 +80,8 @@ def add_key(body: KeyIn, user: User = Depends(get_current_user), db: Session = D
     if body.provider not in PROVIDERS:
         raise HTTPException(400, f"Unknown provider. Use one of: {', '.join(PROVIDERS)}")
     plain = body.key.strip()
+    if body.provider == "cloudflare" and ":" not in plain:
+        raise HTTPException(400, "For Cloudflare, paste ACCOUNT_ID:API_TOKEN (your account ID, a colon, then the token)")
     k = ApiKey(
         user_id=user.id, provider=body.provider, label=body.label.strip(),
         encrypted_key=encrypt_secret(user.id, plain), key_hint=mask_secret(plain),
@@ -122,6 +124,8 @@ def test_key(key_id: int, user: User = Depends(get_current_user), db: Session = 
     try:
         if k.provider == "youtube":
             youtube.test_key(plain)
+        elif PROVIDERS[k.provider]["category"] == "image":
+            images.test_key(k.provider, plain)
         else:
             generate_text(k.provider, plain, "Reply with the single word: ok")
     except ProviderError as err:

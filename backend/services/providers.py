@@ -36,11 +36,30 @@ PROVIDERS = {
         "docs": "https://platform.openai.com/api-keys",
         "hint": "Paid; used only if you add it.",
     },
+    "cloudflare": {
+        "label": "Cloudflare Workers AI (FLUX)",
+        "category": "image",
+        "docs": "https://developers.cloudflare.com/workers-ai/get-started/rest-api/",
+        "hint": "Free daily allowance, no watermark. Paste as ACCOUNT_ID:API_TOKEN.",
+    },
+    "huggingface": {
+        "label": "Hugging Face (FLUX)",
+        "category": "image",
+        "docs": "https://huggingface.co/settings/tokens",
+        "hint": "Free monthly credits, no watermark. Token needs 'Inference Providers' permission.",
+    },
+    "pollinations": {
+        "label": "Pollinations",
+        "category": "image",
+        "docs": "https://auth.pollinations.ai",
+        "hint": "Free token removes the pollinations.ai logo. Without any image key, images still work but carry the logo.",
+    },
 }
 
 CATEGORIES = {
     "youtube": ["youtube"],
     "text": ["gemini", "groq", "openrouter", "openai"],
+    "image": ["cloudflare", "huggingface", "pollinations"],
 }
 
 
