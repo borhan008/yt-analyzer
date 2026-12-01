@@ -144,6 +144,18 @@ def split_cloudflare_key(key: str) -> tuple[str, str]:
 HEX32 = re.compile(r"^[0-9a-f]{32}$")
 
 
+def cloudflare_token_works(key: str) -> bool:
+    """True if a tiny Workers AI call succeeds with this key (so the key itself is fine)."""
+    try:
+        account, token = split_cloudflare_key(key)
+        probe = httpx.post(f"{CLOUDFLARE_API}/{account}/ai/run/@cf/meta/llama-3.1-8b-instruct",
+                           json={"prompt": "ok", "max_tokens": 1},
+                           headers={"Authorization": f"Bearer {token}"}, timeout=HTTP_TIMEOUT)
+        return probe.status_code == 200
+    except (ProviderError, httpx.HTTPError):
+        return False
+
+
 def diagnose_cloudflare(key: str) -> str:
     """Explain *why* Cloudflare rejected a key, in words the user can act on."""
     account, _, token = key.strip().partition(":")
@@ -188,8 +200,8 @@ def diagnose_cloudflare(key: str) -> str:
                            json={"prompt": "ok", "max_tokens": 1},
                            headers={"Authorization": f"Bearer {token}"}, timeout=HTTP_TIMEOUT)
         if probe.status_code == 200:
-            return ("Workers AI works with this token and Account ID on a test call. Try Test again; if the chosen "
-                    "model still fails, open Edit → Load available models and pick one from the list.")
+            return ("The key itself is fine (a small Workers AI call works), so this model is the problem. Open Edit → "
+                    "Load available models and pick another one, e.g. @cf/meta/llama-3.1-8b-instruct.")
         said = provider_message(probe)
     except (httpx.HTTPError, ValueError):
         pass
@@ -246,9 +258,14 @@ def _cloudflare_text(key: str, prompt: str, system: str, model: str) -> str:
     except ProviderError as err:
         if err.kind in ("invalid", "rate_limit", "quota"):
             raise  # the key/limits are the problem; the other endpoint won't help
-        # Some models are only served on the OpenAI-compatible endpoint.
+        native = err
+    # Some models are only served on the OpenAI-compatible endpoint.
+    try:
         return _openai_compatible(f"{CLOUDFLARE_API}/{account}/ai/v1/chat/completions", token,
                                   model, prompt, system, False)
+    except ProviderError as err:
+        # The main endpoint's answer is the meaningful one (the key reached it); keep its kind.
+        raise ProviderError(native.kind, f"{native.message} · fallback endpoint: {err.message}") from err
 
 
 def default_model(provider: str) -> str | None:

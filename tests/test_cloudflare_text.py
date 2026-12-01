@@ -142,3 +142,33 @@ def test_providers_list_two_fields_for_cloudflare(auth_client):
     p = {x["id"]: x for x in auth_client.get("/api/keys/providers").json()}
     assert [f["name"] for f in p["cloudflare_ai"]["fields"]] == ["account_id", "token"]
     assert "fields" not in p["groq"]
+
+
+def test_both_endpoints_fail_reports_main_error(monkeypatch):
+    def fake_post(url, json, headers, timeout):
+        if "/ai/run/" in url:
+            return FakeResp(400, {"errors": [{"code": 5006, "message": "max_tokens too large"}]})
+        return FakeResp(403, {"errors": [{"code": 10000, "message": "Authentication error"}]})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    with pytest.raises(ProviderError) as e:
+        providers.generate_text("cloudflare_ai", "a:b", "hi")
+    assert e.value.kind == "bad_request"  # not "invalid": the key reached the main endpoint fine
+    assert "max_tokens too large" in e.value.message and "fallback endpoint" in e.value.message
+
+
+def test_model_failure_with_working_token_is_not_invalid(auth_client, monkeypatch):
+    from backend.routers import keys as keys_router
+    k = auth_client.post("/api/keys", json={"provider": "cloudflare_ai", "key": f"{ACC}:tokFAKE"}).json()
+
+    def rejected(*a, **kw):
+        raise ProviderError("invalid", "HTTP 403: key rejected (Forbidden model)")
+
+    monkeypatch.setattr(keys_router, "generate_text", rejected)
+    monkeypatch.setattr(httpx, "post", lambda url, json, headers, timeout: FakeResp(200, {"result": {"response": "ok"}}))
+    monkeypatch.setattr(httpx, "get", lambda url, headers, timeout, params=None: FakeResp(200, {"result": {"status": "active"}}))
+    r = auth_client.post(f"/api/keys/{k['id']}/test").json()
+    assert r["ok"] is False
+    assert r["models"][0]["error"].startswith("bad_request: HTTP 403: key rejected (Forbidden model)")
+    assert "this model is the problem" in r["models"][0]["error"]
+    assert r["key"]["status"] != "invalid"

@@ -14,6 +14,7 @@ from ..services.errors import ProviderError
 from ..services.providers import (
     CLOUDFLARE_PROVIDERS,
     PROVIDERS,
+    cloudflare_token_works,
     default_model,
     diagnose_cloudflare,
     generate_text,
@@ -228,7 +229,10 @@ def test_key(key_id: int, user: User = Depends(get_current_user), db: Session = 
                 results.append({"model": model, "ok": True})
             except ProviderError as err:
                 if err.kind == "invalid" and k.provider in CLOUDFLARE_PROVIDERS:
-                    err = ProviderError("invalid", diagnose_cloudflare(plain))
+                    # Keep Cloudflare's real answer and add an explanation. If the key works on a tiny call,
+                    # it's this model that fails, so don't mark the whole key invalid.
+                    kind = "bad_request" if cloudflare_token_works(plain) else "invalid"
+                    err = ProviderError(kind, f"{err.message}. {diagnose_cloudflare(plain)}")
                 results.append({"model": model, "ok": False, "error": f"{err.kind}: {err.message}"})
                 if err.kind == "invalid":
                     record_failure(k, err)
@@ -251,7 +255,7 @@ def test_key(key_id: int, user: User = Depends(get_current_user), db: Session = 
             images.test_key(k.provider, plain)
     except ProviderError as err:
         if err.kind == "invalid" and k.provider in CLOUDFLARE_PROVIDERS:
-            err = ProviderError("invalid", diagnose_cloudflare(plain))
+            err = ProviderError("invalid", f"{err.message}. {diagnose_cloudflare(plain)}")
         record_failure(k, err)
         db.commit()
         return {"ok": False, "error": f"{err.kind}: {err.message}", "key": key_out(k)}
