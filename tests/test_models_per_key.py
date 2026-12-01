@@ -111,3 +111,15 @@ def test_list_models_endpoint(auth_client, monkeypatch):
     k = auth_client.post("/api/keys", json={"provider": "groq", "key": "gsk_FAKEFAKEFAKE"}).json()
     monkeypatch.setattr(keys_router, "list_models", lambda p, key: ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"])
     assert auth_client.get(f"/api/keys/{k['id']}/models").json()["models"][0] == "llama-3.1-8b-instant"
+
+
+def test_changing_models_clears_rate_limit_cooldown(auth_client):
+    from datetime import datetime, timedelta, timezone
+    k = auth_client.post("/api/keys", json={"provider": "groq", "key": "gsk_FAKEFAKEFAKE", "models": ["a"]}).json()
+    with SessionLocal() as db:
+        row = db.get(ApiKey, k["id"])
+        row.status, row.cooldown_until = "rate_limited", datetime.now(timezone.utc) + timedelta(hours=5)
+        db.commit()
+    assert auth_client.get("/api/keys").json()[0]["available"] is False
+    k = auth_client.patch(f"/api/keys/{k['id']}", json={"models": ["a", "b"]}).json()
+    assert k["available"] is True and k["status"] == "untested"

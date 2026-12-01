@@ -164,5 +164,5 @@ def list_models(provider: str, key: str) -> list[str]:
         if provider == "openai":
             ids = [i for i in ids if i.startswith(("gpt-", "o1", "o3", "o4"))]
         if provider == "groq":
-            ids = [i for i in ids if not any(x in i for x in ("whisper", "tts", "guard", "playai"))]
+            ids = [i for i in ids if not any(x in i for x in ("whisper", "tts", "guard", "playai", "orpheus", "prompt-guard"))]
     return sorted(set(ids))

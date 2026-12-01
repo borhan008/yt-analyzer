@@ -47,8 +47,7 @@ the "AI engineering" part of the project:
 | 7. Polish | n/a | Fixed wrapping buttons, hid "0 lifetime views" for keyless channels | Found during the browser check |
 | 8. Models per key | *"key added but there should be something to add model, even multiple model in one api, edit them"* (my request after adding a real key) | `models` list on each key, per-model fallback inside a key before the next key, model list from the provider, per-model test, edit panel on the keys page | 8 new tests (69 total); added, reordered and saved models in the browser; a rejected key stops after the first model |
 
-**Note:** real AI generation wasn't run during development (no AI key in the dev environment). The flows were tested
-with a fake LLM in `tests/test_ai_features.py` and with sample data in the browser. Add a Gemini or Groq key to try it for real.
+**Real-key test (end of Day 2):** after adding my Groq key, every AI feature was run against the real API: channel analysis, compare, video ideas, weekly suggestions + a 5-minute script (811 words), and the daily post. Each answered in 3-6 s and quoted real titles and numbers from my channels. Two bugs surfaced and were fixed: Groq's model list included text-to-speech models, and a free-tier `429` on `gpt-oss-120b` blocked the key. Adding `gpt-oss-20b` as a second model on the same key is the fix, and changing a key's models now clears its cooldown so the new model is tried at once.
 
 ## Example prompts
 > "Users add YouTube channels, analyze them and their videos, suggest videos, add their own channel and relate it

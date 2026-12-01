@@ -141,7 +141,12 @@ def update_key(key_id: int, body: KeyPatch, user: User = Depends(get_current_use
     if body.models is not None:
         if PROVIDERS.get(k.provider, {}).get("category") != "text":
             raise HTTPException(400, "Models can only be set for AI text keys")
-        k.models = body.models or None
+        new_models = body.models or None
+        if new_models != k.models and k.status == "rate_limited":
+            # The cooldown was earned by the old model list; give the new models a chance right away.
+            k.cooldown_until = None
+            k.status = "untested"
+        k.models = new_models
     db.commit()
     return key_out(k)
 
