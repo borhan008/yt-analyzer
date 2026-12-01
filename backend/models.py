@@ -108,3 +108,107 @@ class Video(Base):
     comments: Mapped[int] = mapped_column(BigInteger, default=0)
 
     channel: Mapped[Channel] = relationship(back_populates="videos")
+
+
+# ---------------------------------------------------------------------------
+# Day 2: AI features
+# ---------------------------------------------------------------------------
+
+class AiResult(Base):
+    """Cached AI output (channel analysis, comparison) so we don't spend quota on every page view."""
+    __tablename__ = "ai_results"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(40))  # channel_analysis | compare
+    ref_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # e.g. channel id
+    content: Mapped[dict] = mapped_column(JSON, default=dict)
+    provider: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Idea(Base):
+    __tablename__ = "ideas"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # booming | new | for_you
+    title: Mapped[str] = mapped_column(String(300))
+    hook: Mapped[str] = mapped_column(Text, default="")
+    reason: Mapped[str] = mapped_column(Text, default="")
+    thumbnail_concept: Mapped[str] = mapped_column(Text, default="")
+    format: Mapped[str] = mapped_column(String(20), default="long")  # long | short
+    boom_score: Mapped[float] = mapped_column(default=0.0)  # predicted 0-10
+    source_video: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="new")  # new | saved | dismissed | used
+    provider: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class WeeklyPlan(Base):
+    __tablename__ = "weekly_plans"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    week_start: Mapped[date] = mapped_column(Date)
+    target_count: Mapped[int] = mapped_column(Integer, default=3)
+    script_options: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    items: Mapped[list["WeeklyItem"]] = relationship(
+        back_populates="plan", cascade="all, delete-orphan", order_by="WeeklyItem.position")
+
+
+class WeeklyItem(Base):
+    __tablename__ = "weekly_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("weekly_plans.id", ondelete="CASCADE"), index=True)
+    idea_id: Mapped[int | None] = mapped_column(ForeignKey("ideas.id", ondelete="SET NULL"), nullable=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    kind: Mapped[str] = mapped_column(String(20), default="new")
+    title: Mapped[str] = mapped_column(String(300))
+    hook: Mapped[str] = mapped_column(Text, default="")
+    reason: Mapped[str] = mapped_column(Text, default="")
+    script: Mapped[str] = mapped_column(Text, default="")
+    title_options: Mapped[list] = mapped_column(JSON, default=list)
+    thumbnail_concept: Mapped[str] = mapped_column(Text, default="")
+    description: Mapped[str] = mapped_column(Text, default="")
+    tags: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(20), default="planned")  # planned | scripted | done
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    provider: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    plan: Mapped[WeeklyPlan] = relationship(back_populates="items")
+
+
+class Post(Base):
+    """One AI-generated daily community post (+ image) per user per day."""
+    __tablename__ = "posts"
+    __table_args__ = (UniqueConstraint("user_id", "post_date"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    post_date: Mapped[date] = mapped_column(Date)
+    text: Mapped[str] = mapped_column(Text)
+    hashtags: Mapped[list] = mapped_column(JSON, default=list)
+    image_prompt: Mapped[str] = mapped_column(Text, default="")
+    image_id: Mapped[int | None] = mapped_column(ForeignKey("images.id", ondelete="SET NULL"), nullable=True)
+    provider: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Image(Base):
+    __tablename__ = "images"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    prompt: Mapped[str] = mapped_column(Text)
+    # Either a remote URL (keyless Pollinations) or a data: URL with the image bytes (keyed providers)
+    src: Mapped[str] = mapped_column(Text)
+    provider: Mapped[str] = mapped_column(String(40))
+    has_logo: Mapped[bool] = mapped_column(Boolean, default=False)
+    width: Mapped[int] = mapped_column(Integer, default=1280)
+    height: Mapped[int] = mapped_column(Integer, default=720)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
