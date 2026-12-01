@@ -75,11 +75,26 @@ def test_diagnose_swapped_fields():
     assert "swapped" in providers.diagnose_cloudflare(f"sometoken_ABC:{ACC}")
 
 
-@pytest.mark.parametrize("active, expected", [(False, "doesn't accept this token"), (True, "no Workers AI access")])
-def test_diagnose_token(monkeypatch, active, expected):
-    body = {"result": {"status": "active"}} if active else {"success": False}
-    monkeypatch.setattr(httpx, "get", lambda url, headers, timeout: FakeResp(200 if active else 401, body))
-    assert expected in providers.diagnose_cloudflare(f"{ACC}:tok")
+def fake_cloudflare(active: bool, accounts: list | None):
+    def get(url, headers, timeout, params=None):
+        if url.endswith("/tokens/verify"):
+            return FakeResp(200, {"result": {"status": "active"}}) if active else FakeResp(401, {"success": False})
+        return FakeResp(200, {"result": accounts}) if accounts is not None else FakeResp(403, {"success": False})
+    return get
+
+
+@pytest.mark.parametrize("active, accounts, expected", [
+    (False, None, "doesn't accept this token"),
+    (True, [{"id": "ffffffffffffffffffffffffffffffff", "name": "Borhan"}], "may be a Zone ID"),
+    (True, [{"id": ACC, "name": "Borhan"}], "no Workers AI permission"),
+    (True, None, "not the Zone ID"),
+])
+def test_diagnose_token(monkeypatch, active, accounts, expected):
+    monkeypatch.setattr(httpx, "get", fake_cloudflare(active, accounts))
+    msg = providers.diagnose_cloudflare(f"{ACC}:tok")
+    assert expected in msg
+    if accounts and accounts[0]["id"] != ACC:
+        assert accounts[0]["id"] in msg  # tells the user the right Account ID
 
 
 def test_key_test_shows_diagnosis(auth_client, monkeypatch):
@@ -90,9 +105,9 @@ def test_key_test_shows_diagnosis(auth_client, monkeypatch):
         raise ProviderError("invalid", "HTTP 403: key rejected")
 
     monkeypatch.setattr(keys_router, "generate_text", rejected)
-    monkeypatch.setattr(httpx, "get", lambda url, headers, timeout: FakeResp(200, {"result": {"status": "active"}}))
+    monkeypatch.setattr(httpx, "get", fake_cloudflare(True, [{"id": ACC, "name": "Me"}]))
     r = auth_client.post(f"/api/keys/{k['id']}/test").json()
-    assert r["ok"] is False and "no Workers AI access" in r["error"]
+    assert r["ok"] is False and "no Workers AI permission" in r["error"]
 
 
 def test_providers_list_two_fields_for_cloudflare(auth_client):

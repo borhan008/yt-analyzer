@@ -171,8 +171,23 @@ def diagnose_cloudflare(key: str) -> str:
     if not active(user) and not active(acct):
         return ("Cloudflare doesn't accept this token. Use an API token, not the Global API Key: Cloudflare dashboard → "
                 "Workers AI → Use REST API → Create a Workers AI API Token, then paste that token.")
-    return ("The token is valid, but it has no Workers AI access for this Account ID. Check that the Account ID belongs "
-            "to the same Cloudflare account as the token, and that the token has the 'Workers AI' permission "
+    # Which accounts can this token see? Compare with the Account ID the user typed.
+    try:
+        listed = httpx.get(f"{CLOUDFLARE_API}", params={"per_page": 50},
+                           headers={"Authorization": f"Bearer {token}"}, timeout=HTTP_TIMEOUT)
+        accounts = [(a.get("id", ""), a.get("name", "")) for a in listed.json().get("result") or []]             if listed.status_code == 200 else []
+    except (httpx.HTTPError, ValueError, AttributeError):
+        accounts = []
+    if accounts and account.lower() not in {a.lower() for a, _ in accounts}:
+        options = ", ".join(f"{name or 'account'} ({aid})" for aid, name in accounts[:3])
+        return (f"The Account ID you entered isn't an account this token belongs to (it may be a Zone ID). "
+                f"This token works with: {options}. Paste that Account ID instead.")
+    if accounts:
+        return ("The Account ID is right and the token is valid, but the token has no Workers AI permission. In Cloudflare → "
+                "My Profile → API Tokens, edit the token and add Account → Workers AI → Read (and Edit), or create a "
+                "new token from the 'Workers AI' template.")
+    return ("The token is valid, but it has no Workers AI access for this Account ID. Make sure you copied the Account ID "
+            "(not the Zone ID) from the same Cloudflare account, and that the token has the Workers AI permission "
             "(the 'Workers AI' token template sets this up).")
 
 
