@@ -5,12 +5,11 @@ and turn them into video ideas, a weekly plan and a daily post, all on your own 
 
 ![CI/CD](https://github.com/borhan008/yt-analyzer/actions/workflows/ci-cd.yml/badge.svg)
 
-> Course project for **AI Engineering**. AI tools were used during development; see [AI-USAGE.md](AI-USAGE.md).
+> Built by **brhn**. AI tools were used during development; see [AI-USAGE.md](AI-USAGE.md).
 
 | | |
 |---|---|
-| **Student** | _Your name / ID_ |
-| **Course** | AI Engineering · _section / semester_ |
+| **Built by** | brhn |
 | **Live demo** | https://yt-analyzer-five.vercel.app |
 | **Repository** | https://github.com/borhan008/yt-analyzer |
 
@@ -248,7 +247,7 @@ This compares the general approaches, not every feature of any one product.
 
 ## How I built it
 
-This is a course project for **AI Engineering**. I used AI as a pair programmer and as a "senior product manager",
+yt-analyzer is built by **brhn**. I used AI as a pair programmer and as a "senior product manager",
 but I made the product decisions, tested everything, and committed each feature separately. The full log is in
 [AI-USAGE.md](AI-USAGE.md).
 
@@ -300,11 +299,11 @@ a check that explains it to the user, write a test that fakes that exact answer,
 
 ## How AI was used
 
-AI use is allowed in this course and fully disclosed in **[AI-USAGE.md](AI-USAGE.md)**. In short:
+AI use is fully disclosed in **[AI-USAGE.md](AI-USAGE.md)**. In short:
 
 | Who | Did what |
 |---|---|
-| **Me (student)** | The idea and every requirement (weekly-plan spec, optional YouTube key, models per key, Cloudflare, editing keys, free-key tips, README contents), decisions, testing with my real keys, deploying |
+| **Me (brhn)** | The idea and every requirement (weekly-plan spec, optional YouTube key, models per key, Cloudflare, editing keys, free-key tips, README contents), decisions, testing with my real keys, deploying |
 | **Claude Code** (AI pair programmer) | Acted as senior PM for the two-day plan, then wrote most of the code, tests, docs, CI/CD, the demo recording and the diagrams |
 | **Both** | Reviewing: every AI claim was checked against reality (real API calls, the browser, the live site) |
 
@@ -584,4 +583,4 @@ performance after upload, team accounts, and a Bangla-first UI.
 - Boom score is a heuristic: it shows what *already* worked, not a guarantee.
 - Vercel Hobby cron runs at most once per day, which is enough for the daily post. One cron run handles up to 20 users.
 - AI quality depends on the model behind the user's keys; the boom score on ideas is the model's estimate, not a prediction.
-- Images from keyed providers are stored in the database as data URLs. Fine for a course project; object storage would be better at scale.
+- Images from keyed providers are stored in the database as data URLs. Fine at this size; object storage would be better at scale.

@@ -158,7 +158,7 @@ export default async function Landing() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-subtle sm:flex-row sm:px-6">
           <Logo />
-          <span>Built for the AI Engineering course · {new Date().getFullYear()}</span>
+          <span>Built by brhn · {new Date().getFullYear()}</span>
         </div>
       </footer>
     </div>

@@ -1,7 +1,6 @@
 # AI usage
 
-This project was built for an AI Engineering course where using AI tools is allowed, as long as it's disclosed
-and the work is committed to GitHub. This file records **which AI tools were used, for what, and how the output
+yt-analyzer is built by **brhn**. AI tools were used during development, and this file records **which AI tools were used, for what, and how the output
 was checked**.
 
 ## Tools used
@@ -10,11 +9,11 @@ was checked**.
 |---|---|
 | **Claude Code** (Anthropic, Claude Opus model) | Planning (as senior PM), writing most of the code, tests, docs and CI/CD, debugging with me against real APIs and the live site |
 | **Playwright** (driven by Claude Code) | Recording the demo video and README screenshots from the real app |
-| **Me** (student) | Product idea, requirements, decisions, reviewing and testing, final say on everything |
+| **Me** (brhn) | Product idea, requirements, decisions, reviewing and testing, final say on everything |
 
 ## The product inside uses AI too
 yt-analyzer itself calls LLMs (Gemini, Groq, OpenRouter, Cloudflare Workers AI, OpenAI) with the user's own keys. This is
-the "AI engineering" part of the project:
+the AI engineering inside the product:
 - **Provider abstraction**: one `generate_text()` function for five providers ([`backend/services/providers.py`](backend/services/providers.py)).
 - **Reliability**: an auto-fallback router that handles rate limits, quotas, invalid keys and outages ([`backend/services/router.py`](backend/services/router.py)).
 - **Cost control**: deterministic analytics (medians, outliers) are done in Python; the LLM only gets the
@@ -34,7 +33,7 @@ the "AI engineering" part of the project:
 | 3. Backend | Build auth, encrypted key vault, fallback router, YouTube client, analytics | FastAPI code under `backend/` | Reviewed the encryption design; ran 25 tests, all passing |
 | 4. Frontend | A professional-looking UI | Landing, auth pages, dashboard, channels, keys pages | Checked in the browser, desktop and mobile |
 | 5. CI/CD | Deploy easily through a workflow | GitHub Actions: lint, test, build, Vercel preview + production | Added Vercel secrets |
-| 6. Docs | README and this file | README.md, AI-USAGE.md | Filled in my name, course and demo link |
+| 6. Docs | README and this file | README.md, AI-USAGE.md | Filled in my name and the demo link |
 | 7. Optional key | I asked: is the YouTube API key really needed? Make it optional | Keyless fallback using YouTube's public RSS feed + channel page, with a *Limited data* label and tests | Added a real channel with no key in the browser; the AI's first version took the wrong channel ID from the page (it grabbed a related channel), so it was fixed to use the canonical link. Also fixed uploads/week, which was underestimated with only 15 videos |
 | 8. Weekly plan spec | I described how the weekly plan should work (see prompt below) | A detailed spec in [docs/PLAN.md](docs/PLAN.md#weekly-plan-detailed-spec): user flow, API, pages, data model | My own feature idea; the AI only turned it into a spec. To be built on Day 2 |
 
@@ -57,6 +56,8 @@ the "AI engineering" part of the project:
 | 14. Deploy from GitHub | *"i'll deploy by github"* | Removed `git.deploymentEnabled: false` from `vercel.json`, so Vercel's GitHub integration deploys every push to `main`; the workflow keeps running the tests (its own deploy jobs only run with a `VERCEL_TOKEN` secret) | Watched the live site switch to the new build after a push |
 | 15. Cloudflare debugging | My key kept failing: first *"403: key rejected"*, then *"token is valid, but no Workers AI access"*, then *"Workers AI works… on a test call"* | Each round added a check: token verify → which accounts the token belongs to (catches a Zone ID) → token linked to no account (Account Resources) → a tiny Workers AI call → Cloudflare's own error text. That showed the key was fine and only one model call failed, so generation moved to the main `/ai/run` endpoint and a single failing model no longer marks the key invalid. I also asked whether my token permissions (Workers AI Read + Edit) were right | 11 new Cloudflare tests (94 total) with faked Cloudflare answers; parsing checked against Cloudflare's real error format; **my key now works** |
 | 16. README: problems & AI | *"update github, write how we tackle problem, also about ai usage"* | README sections *How we tackled the problems* (10 real problems: how found, how solved, proof) and *How AI was used* (who did what + workflow diagram); this file updated | Read through against the commit history |
+| 17. Logged-in redirects | *"if someone is logged in he can still visit the login page… it should show Dashboard. so handle this carefully"* | Next.js middleware: logged-in users go from `/login` / `/register` to `/dashboard`, logged-out users go from app pages to `/login?next=…` and back after login (same-site paths only, so no open redirect). The landing page shows **Dashboard** for logged-in visitors. To avoid a redirect loop with a stale cookie, the API deletes a session cookie it can't accept, and the app only sends users to login on a real 401 (other errors show *Try again*) | 2 new tests (96 total); checked logged-in, logged-out and stale-cookie flows with curl and in the browser: a stale cookie lands on the login page once and stays there |
+| 18. Credit | *"write built by brhn rather than AI Engineering course, no need to mention this anywhere"* | README, AI-USAGE, PLAN, code comments and the landing page footer now say *Built by brhn*; the course is no longer mentioned | Searched the whole repo for leftovers |
 
 **Real-key test (end of Day 2):** after adding my Groq key, every AI feature was run against the real API: channel analysis, compare, video ideas, weekly suggestions + a 5-minute script (811 words), and the daily post. Each answered in 3-6 s and quoted real titles and numbers from my channels. Two bugs surfaced and were fixed: Groq's model list included text-to-speech models, and a free-tier `429` on `gpt-oss-120b` blocked the key. Adding `gpt-oss-20b` as a second model on the same key is the fix, and changing a key's models now clears its cooldown so the new model is tried at once.
 

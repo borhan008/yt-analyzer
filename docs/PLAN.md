@@ -8,7 +8,7 @@ competitors, at zero cost, using free AI keys that fall back automatically.
 A creator with 0–100K subscribers who posts weekly, follows a few bigger channels in their niche, and has no
 analyst or budget.
 
-## Success criteria (for the course demo)
+## Success criteria (for the demo)
 - A new user can register, add keys and channels, and see real analytics in under 3 minutes.
 - When one AI key is rate-limited, requests continue on the next key with no user action.
 - API keys are never readable from the UI, the API or the database.
@@ -60,9 +60,9 @@ Goal: the AI features that make it more than a dashboard, then ship.
 | 10 | Ship | Screenshots in README, finish AI-USAGE, deploy, test on production | 30m |
 
 **Day 2 result:** all 9 build tasks done and committed one feature per commit; 59 backend tests. Deploying and
-screenshots are left for the student (they deploy themselves).
+screenshots were done later by brhn (who deploys it).
 
-**Added after Day 2 (student request):** several models per AI key, editable on the keys page. The router
+**Added after Day 2 (brhn's request):** several models per AI key, editable on the keys page. The router
 tries each model of a key in order, then moves to the next key. Commits: `feat(keys): support multiple models
 per AI key…` and `feat(ui): edit keys and their model lists…`.
 
@@ -70,7 +70,7 @@ per AI key…` and `feat(ui): edit keys and their model lists…`.
 Cloudflare / Hugging Face / Pollinations-with-token are the clean options, and keyless images are labelled.
 
 ### Weekly plan: detailed spec
-_Requested by the student on Day 1, after the first version of the plan._
+_Requested by brhn on Day 1, after the first version of the plan._
 
 **User flow**
 1. **Set up the week:** the user picks **how many videos** they want this week (e.g. 1–7).
@@ -108,7 +108,7 @@ mark videos done, and see the week's progress update.
 - `Post(id, user_id, date, text, image_url, provider, created_at)`
 - `AnalysisCache(channel_id, kind, content JSON, created_at)`
 
-## Next increments (requested by the student)
+## Next increments (requested by brhn)
 Video generator → voice generator → automatic YouTube upload → weekly autopilot
 (finder → research & select → script → voice → video → creator review → upload). Details and a diagram are in the
 README's *Future roadmap*.

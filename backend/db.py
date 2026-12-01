@@ -24,7 +24,7 @@ class Base(DeclarativeBase):
 def init_db() -> None:
     """Create missing tables, then add any new nullable columns to existing tables.
 
-    A tiny stand-in for migrations (fine for a course project): new features can add
+    A tiny stand-in for migrations (fine at this size): new features can add
     nullable columns to models without breaking databases created by older versions.
     """
     from sqlalchemy import inspect, text

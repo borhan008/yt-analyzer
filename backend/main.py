@@ -20,7 +20,7 @@ def _redact(text: str) -> str:
 
 
 if not CONFIG_ERRORS:
-    # Simple schema management for a course project: create missing tables/columns on startup.
+    # Simple schema management (fine at this size): create missing tables/columns on startup.
     try:
         init_db()
     except Exception as exc:  # noqa: BLE001 - report any DB problem to the user
