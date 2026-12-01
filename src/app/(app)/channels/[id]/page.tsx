@@ -9,6 +9,7 @@ import { Alert, Badge, Button, Card, CardTitle, EmptyState, Spinner, Stat } from
 import { ChannelAvatar } from "@/components/channel-avatar";
 import { ViewsTimeline, WeekdayBars } from "@/components/charts";
 import { VideoRow } from "@/components/video-row";
+import { ChannelAiCard } from "@/components/channel-ai-card";
 
 type Detail = Channel & { analytics: Analytics };
 
@@ -89,6 +90,8 @@ export default function ChannelDetailPage({ params }: { params: Promise<{ id: st
         <div className="mt-6"><EmptyState icon={<Video className="size-5" />} title="No videos yet" sub="This channel has no public videos, or it hasn't been synced. Try Refresh." /></div>
       ) : (
         <>
+          <ChannelAiCard channelId={id} />
+
           <div className="mt-6 grid gap-4 lg:grid-cols-3">
             <Card className="lg:col-span-2">
               <CardTitle sub="Views of each recent video, in upload order. Spikes are outliers.">Views per video</CardTitle>
