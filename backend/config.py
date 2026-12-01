@@ -56,6 +56,7 @@ MODELS = {
     "groq": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
     "openrouter": os.getenv("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free"),
     "openai": os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+    "cloudflare_ai": os.getenv("CLOUDFLARE_TEXT_MODEL", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
 }
 
 HTTP_TIMEOUT = float(os.getenv("HTTP_TIMEOUT", "45"))

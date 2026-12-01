@@ -112,7 +112,7 @@ def add_key(body: KeyIn, user: User = Depends(get_current_user), db: Session = D
     if body.provider not in PROVIDERS:
         raise HTTPException(400, f"Unknown provider. Use one of: {', '.join(PROVIDERS)}")
     plain = body.key.strip()
-    if body.provider == "cloudflare" and ":" not in plain:
+    if body.provider in ("cloudflare", "cloudflare_ai") and ":" not in plain:
         raise HTTPException(400, "For Cloudflare, paste ACCOUNT_ID:API_TOKEN (your account ID, a colon, then the token)")
     k = ApiKey(
         user_id=user.id, provider=body.provider, label=body.label.strip(),

@@ -36,8 +36,14 @@ PROVIDERS = {
         "docs": "https://platform.openai.com/api-keys",
         "hint": "Paid; used only if you add it.",
     },
+    "cloudflare_ai": {
+        "label": "Cloudflare Workers AI (Llama, text)",
+        "category": "text",
+        "docs": "https://developers.cloudflare.com/workers-ai/get-started/rest-api/",
+        "hint": "Free daily allowance (10,000 neurons/day). Paste as ACCOUNT_ID:API_TOKEN; the token needs Workers AI permission.",
+    },
     "cloudflare": {
-        "label": "Cloudflare Workers AI (FLUX)",
+        "label": "Cloudflare Workers AI (FLUX, images)",
         "category": "image",
         "docs": "https://developers.cloudflare.com/workers-ai/get-started/rest-api/",
         "hint": "Free daily allowance, no watermark. Paste as ACCOUNT_ID:API_TOKEN.",
@@ -58,7 +64,7 @@ PROVIDERS = {
 
 CATEGORIES = {
     "youtube": ["youtube"],
-    "text": ["gemini", "groq", "openrouter", "openai"],
+    "text": ["gemini", "groq", "openrouter", "cloudflare_ai", "openai"],
     "image": ["cloudflare", "huggingface", "pollinations"],
 }
 
@@ -108,6 +114,25 @@ def _gemini(key: str, prompt: str, system: str, json_mode: bool, model: str) -> 
         raise ProviderError("temporary", "empty or blocked response") from exc
 
 
+CLOUDFLARE_API = "https://api.cloudflare.com/client/v4/accounts"
+
+
+def split_cloudflare_key(key: str) -> tuple[str, str]:
+    """Cloudflare keys are stored as ACCOUNT_ID:API_TOKEN."""
+    account, _, token = key.strip().partition(":")
+    if not account or not token:
+        raise ProviderError("invalid", "Cloudflare key must be ACCOUNT_ID:API_TOKEN")
+    return account.strip(), token.strip()
+
+
+def _cloudflare_text(key: str, prompt: str, system: str, model: str) -> str:
+    account, token = split_cloudflare_key(key)
+    # Workers AI's OpenAI-compatible endpoint. JSON mode isn't supported by every model,
+    # so (like OpenRouter) we ask for JSON in the prompt and parse/repair it ourselves.
+    return _openai_compatible(f"{CLOUDFLARE_API}/{account}/ai/v1/chat/completions", token,
+                              model, prompt, system, False)
+
+
 def default_model(provider: str) -> str | None:
     return MODELS.get(provider)
 
@@ -129,6 +154,8 @@ def generate_text(provider: str, key: str, prompt: str,
     if provider == "openai":
         return _openai_compatible("https://api.openai.com/v1/chat/completions", key,
                                   model, prompt, system, json_mode)
+    if provider == "cloudflare_ai":
+        return _cloudflare_text(key, prompt, system, model)
     raise ProviderError("bad_request", f"unknown text provider {provider}")
 
 
@@ -146,6 +173,11 @@ def list_models(provider: str, key: str) -> list[str]:
         elif provider == "openai":
             resp = httpx.get("https://api.openai.com/v1/models",
                              headers={"Authorization": f"Bearer {key}"}, timeout=HTTP_TIMEOUT)
+        elif provider == "cloudflare_ai":
+            account, token = split_cloudflare_key(key)
+            resp = httpx.get(f"{CLOUDFLARE_API}/{account}/ai/models/search",
+                             params={"task": "Text Generation", "per_page": 200},
+                             headers={"Authorization": f"Bearer {token}"}, timeout=HTTP_TIMEOUT)
         else:
             return []
     except httpx.HTTPError as exc:
@@ -153,7 +185,9 @@ def list_models(provider: str, key: str) -> list[str]:
     if resp.status_code != 200:
         raise error_from_response(resp)
     data = resp.json()
-    if provider == "gemini":
+    if provider == "cloudflare_ai":
+        ids = [m["name"] for m in data.get("result", []) if m.get("name")]
+    elif provider == "gemini":
         ids = [m["name"].removeprefix("models/") for m in data.get("models", [])
                if "generateContent" in m.get("supportedGenerationMethods", [])
                and not any(x in m["name"] for x in ("embedding", "aqa", "imagen", "tts", "image"))]
