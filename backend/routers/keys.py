@@ -11,7 +11,14 @@ from ..models import ApiKey, User, iso
 from ..security import decrypt_secret, encrypt_secret, mask_secret
 from ..services import images, youtube
 from ..services.errors import ProviderError
-from ..services.providers import PROVIDERS, default_model, generate_text, list_models
+from ..services.providers import (
+    CLOUDFLARE_PROVIDERS,
+    PROVIDERS,
+    default_model,
+    diagnose_cloudflare,
+    generate_text,
+    list_models,
+)
 from ..services.router import is_available, record_failure, record_success
 
 router = APIRouter(prefix="/api/keys", tags=["keys"])
@@ -112,7 +119,7 @@ def add_key(body: KeyIn, user: User = Depends(get_current_user), db: Session = D
     if body.provider not in PROVIDERS:
         raise HTTPException(400, f"Unknown provider. Use one of: {', '.join(PROVIDERS)}")
     plain = body.key.strip()
-    if body.provider in ("cloudflare", "cloudflare_ai") and ":" not in plain:
+    if body.provider in CLOUDFLARE_PROVIDERS and ":" not in plain:
         raise HTTPException(400, "For Cloudflare, paste ACCOUNT_ID:API_TOKEN (your account ID, a colon, then the token)")
     k = ApiKey(
         user_id=user.id, provider=body.provider, label=body.label.strip(),
@@ -182,6 +189,8 @@ def test_key(key_id: int, user: User = Depends(get_current_user), db: Session = 
                 generate_text(k.provider, plain, "Reply with the single word: ok", model=model)
                 results.append({"model": model, "ok": True})
             except ProviderError as err:
+                if err.kind == "invalid" and k.provider in CLOUDFLARE_PROVIDERS:
+                    err = ProviderError("invalid", diagnose_cloudflare(plain))
                 results.append({"model": model, "ok": False, "error": f"{err.kind}: {err.message}"})
                 if err.kind == "invalid":
                     record_failure(k, err)
@@ -203,6 +212,8 @@ def test_key(key_id: int, user: User = Depends(get_current_user), db: Session = 
         else:
             images.test_key(k.provider, plain)
     except ProviderError as err:
+        if err.kind == "invalid" and k.provider in CLOUDFLARE_PROVIDERS:
+            err = ProviderError("invalid", diagnose_cloudflare(plain))
         record_failure(k, err)
         db.commit()
         return {"ok": False, "error": f"{err.kind}: {err.message}", "key": key_out(k)}

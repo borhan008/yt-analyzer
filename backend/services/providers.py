@@ -1,4 +1,6 @@
 """Supported providers and their text-generation calls."""
+import re
+
 import httpx
 
 from ..config import HTTP_TIMEOUT, MODELS
@@ -40,7 +42,7 @@ PROVIDERS = {
         "label": "Cloudflare Workers AI (Llama, text)",
         "category": "text",
         "docs": "https://developers.cloudflare.com/workers-ai/get-started/rest-api/",
-        "hint": "Free daily allowance (10,000 neurons/day). Paste as ACCOUNT_ID:API_TOKEN; the token needs Workers AI permission.",
+        "hint": "Free daily allowance (10,000 neurons/day). The token needs Workers AI permission.",
     },
     "cloudflare": {
         "label": "Cloudflare Workers AI (FLUX, images)",
@@ -61,6 +63,19 @@ PROVIDERS = {
         "hint": "Free token removes the pollinations.ai logo. Without any image key, images still work but carry the logo.",
     },
 }
+
+# Keys entered as two fields (Account ID + API token) and stored as "ACCOUNT_ID:API_TOKEN".
+CLOUDFLARE_PROVIDERS = ("cloudflare", "cloudflare_ai")
+ACCOUNT_TOKEN_FIELDS = [
+    {"name": "account_id", "label": "Account ID", "secret": False,
+     "placeholder": "32-character ID, e.g. 0123456789abcdef0123456789abcdef",
+     "help": "Cloudflare dashboard → Workers AI → Use REST API (or your account's overview page)."},
+    {"name": "token", "label": "API token", "secret": True, "placeholder": "Workers AI API token",
+     "help": "Create it with the 'Workers AI' template. Not the Global API Key."},
+]
+for _p in CLOUDFLARE_PROVIDERS:
+    PROVIDERS[_p]["fields"] = ACCOUNT_TOKEN_FIELDS
+    PROVIDERS[_p]["hint"] = PROVIDERS[_p]["hint"].replace(" Paste as ACCOUNT_ID:API_TOKEN;", "").replace(" Paste as ACCOUNT_ID:API_TOKEN.", "")
 
 CATEGORIES = {
     "youtube": ["youtube"],
@@ -123,6 +138,42 @@ def split_cloudflare_key(key: str) -> tuple[str, str]:
     if not account or not token:
         raise ProviderError("invalid", "Cloudflare key must be ACCOUNT_ID:API_TOKEN")
     return account.strip(), token.strip()
+
+
+HEX32 = re.compile(r"^[0-9a-f]{32}$")
+
+
+def diagnose_cloudflare(key: str) -> str:
+    """Explain *why* Cloudflare rejected a key, in words the user can act on."""
+    account, _, token = key.strip().partition(":")
+    account, token = account.strip(), token.strip()
+    if not account or not token:
+        return "Enter both the Account ID and the API token."
+    if not HEX32.match(account.lower()):
+        if HEX32.match(token.lower()):
+            return "The Account ID and API token look swapped. The Account ID is the 32-character code (0-9, a-f)."
+        return ("The Account ID doesn't look right: it should be 32 characters (0-9, a-f). Find it in the Cloudflare "
+                "dashboard → Workers AI → Use REST API, or on your account's overview page.")
+    try:
+        user = httpx.get("https://api.cloudflare.com/client/v4/user/tokens/verify",
+                         headers={"Authorization": f"Bearer {token}"}, timeout=HTTP_TIMEOUT)
+        acct = httpx.get(f"{CLOUDFLARE_API}/{account}/tokens/verify",
+                         headers={"Authorization": f"Bearer {token}"}, timeout=HTTP_TIMEOUT)
+    except httpx.HTTPError:
+        return "Cloudflare rejected the key (couldn't check why: network error)."
+
+    def active(resp) -> bool:
+        try:
+            return resp.status_code == 200 and resp.json().get("result", {}).get("status") == "active"
+        except ValueError:
+            return False
+
+    if not active(user) and not active(acct):
+        return ("Cloudflare doesn't accept this token. Use an API token, not the Global API Key: Cloudflare dashboard → "
+                "Workers AI → Use REST API → Create a Workers AI API Token, then paste that token.")
+    return ("The token is valid, but it has no Workers AI access for this Account ID. Check that the Account ID belongs "
+            "to the same Cloudflare account as the token, and that the token has the 'Workers AI' permission "
+            "(the 'Workers AI' token template sets this up).")
 
 
 def _cloudflare_text(key: str, prompt: str, system: str, model: str) -> str:

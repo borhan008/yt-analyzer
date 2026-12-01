@@ -60,3 +60,42 @@ def test_add_cloudflare_text_key(auth_client):
     assert k["category"] == "text" and k["models"] == ["@cf/meta/llama-3.1-8b-instruct"]
     assert k["default_model"].startswith("@cf/")
     assert any(p["id"] == "cloudflare_ai" for p in auth_client.get("/api/keys/providers").json())
+
+
+# --- Explaining a rejected Cloudflare key --------------------------------------------------
+
+ACC = "0123456789abcdef0123456789abcdef"
+
+
+def test_diagnose_bad_account_id():
+    assert "Account ID doesn't look right" in providers.diagnose_cloudflare("my-account:tok")
+
+
+def test_diagnose_swapped_fields():
+    assert "swapped" in providers.diagnose_cloudflare(f"sometoken_ABC:{ACC}")
+
+
+@pytest.mark.parametrize("active, expected", [(False, "doesn't accept this token"), (True, "no Workers AI access")])
+def test_diagnose_token(monkeypatch, active, expected):
+    body = {"result": {"status": "active"}} if active else {"success": False}
+    monkeypatch.setattr(httpx, "get", lambda url, headers, timeout: FakeResp(200 if active else 401, body))
+    assert expected in providers.diagnose_cloudflare(f"{ACC}:tok")
+
+
+def test_key_test_shows_diagnosis(auth_client, monkeypatch):
+    from backend.routers import keys as keys_router
+    k = auth_client.post("/api/keys", json={"provider": "cloudflare_ai", "key": f"{ACC}:tokFAKE"}).json()
+
+    def rejected(*a, **kw):
+        raise ProviderError("invalid", "HTTP 403: key rejected")
+
+    monkeypatch.setattr(keys_router, "generate_text", rejected)
+    monkeypatch.setattr(httpx, "get", lambda url, headers, timeout: FakeResp(200, {"result": {"status": "active"}}))
+    r = auth_client.post(f"/api/keys/{k['id']}/test").json()
+    assert r["ok"] is False and "no Workers AI access" in r["error"]
+
+
+def test_providers_list_two_fields_for_cloudflare(auth_client):
+    p = {x["id"]: x for x in auth_client.get("/api/keys/providers").json()}
+    assert [f["name"] for f in p["cloudflare_ai"]["fields"]] == ["account_id", "token"]
+    assert "fields" not in p["groq"]
