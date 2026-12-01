@@ -119,3 +119,95 @@ export type Analytics = {
   timeline: { date: string | null; views: number; title: string; boom_score: number }[];
   top_videos: VideoStat[];
 };
+
+// ---- Day 2: AI features ----------------------------------------------------
+
+export type AiResult<T> = { content: T; provider: string | null; created_at: string } | null;
+
+export type IdeaKind = "booming" | "new" | "for_you";
+
+export type Idea = {
+  id: number;
+  kind: IdeaKind;
+  title: string;
+  hook: string;
+  reason: string;
+  thumbnail_concept: string;
+  format: "long" | "short";
+  boom_score: number;
+  source_video: string | null;
+  status: "new" | "saved" | "dismissed" | "used";
+  provider: string | null;
+  created_at: string;
+};
+
+export type ItemStatus = "planned" | "scripted" | "done";
+
+export type WeeklyItem = {
+  id: number;
+  plan_id: number;
+  position: number;
+  kind: IdeaKind;
+  title: string;
+  hook: string;
+  status: ItemStatus;
+  has_script: boolean;
+  error: string | null;
+  done_at: string | null;
+};
+
+export type WeeklyItemFull = WeeklyItem & {
+  reason: string;
+  script: string;
+  title_options: string[];
+  thumbnail_concept: string;
+  description: string;
+  tags: string[];
+  provider: string | null;
+  options: ScriptOptions;
+  week_start: string;
+};
+
+export type ScriptOptions = {
+  length: "short" | "5" | "10" | "15";
+  tone: string;
+  language: string;
+  audience: string;
+  hook: boolean;
+  broll: boolean;
+  cta: boolean;
+  notes: string;
+};
+
+export type WeeklyPlan = {
+  id: number;
+  week_start: string;
+  week_end: string;
+  target_count: number;
+  options: ScriptOptions;
+  is_current: boolean;
+  progress: { done: number; scripted: number; total: number; percent: number };
+  items: WeeklyItem[];
+};
+
+export type GeneratedImage = {
+  id: number;
+  prompt: string;
+  src: string;
+  provider: string;
+  has_logo: boolean;
+  width: number;
+  height: number;
+  created_at: string;
+};
+
+export type DailyPost = {
+  id: number;
+  date: string;
+  text: string;
+  hashtags: string[];
+  image_prompt: string;
+  image: GeneratedImage | null;
+  provider: string | null;
+  created_at: string;
+};
