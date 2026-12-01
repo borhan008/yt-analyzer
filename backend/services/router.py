@@ -93,9 +93,15 @@ def ordered_keys(db: Session, user: User, category: str) -> list[ApiKey]:
     )
 
 
-def run_with_fallback(db: Session, user: User, category: str,
-                      task: Callable[[str, str], T]) -> tuple[T, ApiKey]:
-    """task(provider, plain_key) -> result. Returns (result, key_used)."""
+def run_with_fallback(db: Session, user: User, category: str, task: Callable[..., T],
+                      per_model: bool = False) -> tuple[T, ApiKey]:
+    """Run `task` with the user's keys for `category`, falling back on failure.
+
+    per_model=False: task(provider, plain_key)
+    per_model=True:  task(provider, plain_key, model) - each of the key's models is tried in
+                     order before moving on to the next key (free tiers limit each model separately).
+    Returns (result, key_used); key_used.last_model holds the model that worked.
+    """
     attempts: list[dict] = []
     for key in ordered_keys(db, user, category):
         ok, _reason = is_available(key)
@@ -106,15 +112,24 @@ def run_with_fallback(db: Session, user: User, category: str,
         except ValueError as exc:
             attempts.append({"provider": key.provider, "key_id": key.id, "error": str(exc)})
             continue
-        try:
-            result = task(key.provider, plain)
-        except ProviderError as err:
-            record_failure(key, err)
+        models: list[str | None] = [m for m in (key.models or []) if m] or [None] if per_model else [None]
+        last_err: ProviderError | None = None
+        for model in models:
+            try:
+                result = task(key.provider, plain, model) if per_model else task(key.provider, plain)
+            except ProviderError as err:
+                last_err = err
+                attempts.append({"provider": key.provider, "key_id": key.id, "model": model,
+                                 "error": f"{err.kind}: {err.message}"})
+                if err.kind == "invalid":  # the key itself is bad - other models won't help
+                    break
+                continue
+            record_success(key)
+            key.last_model = model
             db.commit()
-            attempts.append({"provider": key.provider, "key_id": key.id, "error": f"{err.kind}: {err.message}"})
-            continue
-        record_success(key)
-        db.commit()
-        return result, key
+            return result, key
+        if last_err:
+            record_failure(key, last_err)
+            db.commit()
     db.commit()
     raise AllProvidersFailed(category, attempts)

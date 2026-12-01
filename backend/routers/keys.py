@@ -1,6 +1,8 @@
 """API key vault: add, list (masked), update, test, delete."""
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+import re
+
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -9,10 +11,31 @@ from ..models import ApiKey, User, iso
 from ..security import decrypt_secret, encrypt_secret, mask_secret
 from ..services import images, youtube
 from ..services.errors import ProviderError
-from ..services.providers import PROVIDERS, generate_text
+from ..services.providers import PROVIDERS, default_model, generate_text, list_models
 from ..services.router import is_available, record_failure, record_success
 
 router = APIRouter(prefix="/api/keys", tags=["keys"])
+
+
+MODEL_RE = re.compile(r"^[\w.\-:/@]{1,120}$")
+MAX_MODELS = 10
+
+
+def clean_models(v: list[str] | None) -> list[str] | None:
+    if v is None:
+        return None
+    out: list[str] = []
+    for m in v:
+        m = m.strip()
+        if not m:
+            continue
+        if not MODEL_RE.match(m):
+            raise ValueError(f"Invalid model name: {m[:40]}")
+        if m not in out:
+            out.append(m)
+    if len(out) > MAX_MODELS:
+        raise ValueError(f"Up to {MAX_MODELS} models per key")
+    return out
 
 
 class KeyIn(BaseModel):
@@ -21,6 +44,9 @@ class KeyIn(BaseModel):
     label: str = Field(default="", max_length=80)
     priority: int = Field(default=100, ge=0, le=10000)
     daily_limit: int | None = Field(default=None, ge=1)
+    models: list[str] | None = None
+
+    _models = field_validator("models")(classmethod(lambda cls, v: clean_models(v)))
 
 
 class KeyPatch(BaseModel):
@@ -29,6 +55,9 @@ class KeyPatch(BaseModel):
     daily_limit: int | None = Field(default=None, ge=1)
     clear_daily_limit: bool = False
     enabled: bool | None = None
+    models: list[str] | None = None
+
+    _models = field_validator("models")(classmethod(lambda cls, v: clean_models(v)))
 
 
 def key_out(k: ApiKey) -> dict:
@@ -52,6 +81,9 @@ def key_out(k: ApiKey) -> dict:
         "last_error": k.last_error,
         "last_used_at": iso(k.last_used_at),
         "created_at": iso(k.created_at),
+        "models": k.models or [],
+        "default_model": default_model(k.provider),
+        "last_model": k.last_model,
     }
 
 
@@ -86,6 +118,7 @@ def add_key(body: KeyIn, user: User = Depends(get_current_user), db: Session = D
         user_id=user.id, provider=body.provider, label=body.label.strip(),
         encrypted_key=encrypt_secret(user.id, plain), key_hint=mask_secret(plain),
         priority=body.priority, daily_limit=body.daily_limit,
+        models=(body.models or None) if PROVIDERS[body.provider]["category"] == "text" else None,
     )
     db.add(k)
     db.commit()
@@ -105,8 +138,24 @@ def update_key(key_id: int, body: KeyPatch, user: User = Depends(get_current_use
         k.daily_limit = body.daily_limit
     if body.enabled is not None:
         k.enabled = body.enabled
+    if body.models is not None:
+        if PROVIDERS.get(k.provider, {}).get("category") != "text":
+            raise HTTPException(400, "Models can only be set for AI text keys")
+        k.models = body.models or None
     db.commit()
     return key_out(k)
+
+
+@router.get("/{key_id}/models")
+def available_models(key_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Ask the provider which models this key can use."""
+    k = _own_key(db, user, key_id)
+    if PROVIDERS.get(k.provider, {}).get("category") != "text":
+        raise HTTPException(400, "Model lists are only available for AI text keys")
+    try:
+        return {"models": list_models(k.provider, decrypt_secret(user.id, k.encrypted_key))}
+    except ProviderError as err:
+        raise HTTPException(400, f"Couldn't load models: {err.message}") from err
 
 
 @router.delete("/{key_id}")
@@ -118,16 +167,36 @@ def delete_key(key_id: int, user: User = Depends(get_current_user), db: Session 
 
 @router.post("/{key_id}/test")
 def test_key(key_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Make one tiny real call with this key and update its status."""
+    """Make one tiny real call with this key (and each of its models) and update its status."""
     k = _own_key(db, user, key_id)
     plain = decrypt_secret(user.id, k.encrypted_key)
+    if PROVIDERS[k.provider]["category"] == "text":
+        results = []
+        for model in (k.models or [default_model(k.provider)]):
+            try:
+                generate_text(k.provider, plain, "Reply with the single word: ok", model=model)
+                results.append({"model": model, "ok": True})
+            except ProviderError as err:
+                results.append({"model": model, "ok": False, "error": f"{err.kind}: {err.message}"})
+                if err.kind == "invalid":
+                    record_failure(k, err)
+                    db.commit()
+                    return {"ok": False, "error": f"{err.kind}: {err.message}", "models": results, "key": key_out(k)}
+        working = [r for r in results if r["ok"]]
+        if working:
+            record_success(k)
+            k.cooldown_until = None
+        else:
+            k.status = "error"
+            k.last_error = results[-1]["error"][:300]
+        db.commit()
+        return {"ok": bool(working), "error": None if working else "No model on this key worked",
+                "models": results, "key": key_out(k)}
     try:
         if k.provider == "youtube":
             youtube.test_key(plain)
-        elif PROVIDERS[k.provider]["category"] == "image":
-            images.test_key(k.provider, plain)
         else:
-            generate_text(k.provider, plain, "Reply with the single word: ok")
+            images.test_key(k.provider, plain)
     except ProviderError as err:
         record_failure(k, err)
         db.commit()

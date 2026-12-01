@@ -57,7 +57,7 @@ def setup_user(auth_client, monkeypatch):
     """Logged-in user with a Groq key, my channel + a competitor, and a fake LLM."""
     calls = []
 
-    def fake_generate(provider, key, prompt, system="", json_mode=False):
+    def fake_generate(provider, key, prompt, system="", json_mode=False, model=None):
         calls.append(prompt)
         return fake_reply(prompt)
 
@@ -98,7 +98,7 @@ def test_invalid_json_falls_back_to_next_provider(setup_user, monkeypatch):
     client.post("/api/keys", json={"provider": "gemini", "key": "AIzaFAKEFAKE", "priority": 1})
     used = []
 
-    def flaky(provider, key, prompt, system="", json_mode=False):
+    def flaky(provider, key, prompt, system="", json_mode=False, model=None):
         used.append(provider)
         return "sorry, not json" if provider == "gemini" else fake_reply(prompt)
 

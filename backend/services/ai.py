@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from ..models import Channel, User
 from .analytics import analyze_channel
 from .errors import ProviderError
-from .providers import generate_text
+from .providers import default_model, generate_text
 from .router import run_with_fallback
 
 SYSTEM = (
@@ -49,16 +49,16 @@ def extract_json(text: str) -> dict:
 
 def ask_json(db: Session, user: User, prompt: str, system: str = SYSTEM) -> tuple[dict, str]:
     """Run a prompt through the user's text keys (with fallback). Returns (data, provider_used)."""
-    def task(provider: str, key: str) -> dict:
-        reply = generate_text(provider, key, prompt, system=system, json_mode=True)
+    def task(provider: str, key: str, model: str | None) -> dict:
+        reply = generate_text(provider, key, prompt, system=system, json_mode=True, model=model)
         try:
             return extract_json(reply)
         except (ValueError, json.JSONDecodeError) as exc:
             # Not the key's fault - "bad_request" doesn't cool the key down, but we still try the next one.
             raise ProviderError("bad_request", f"invalid JSON from model: {exc}") from exc
 
-    data, key = run_with_fallback(db, user, "text", task)
-    return data, key.provider
+    data, key = run_with_fallback(db, user, "text", task, per_model=True)
+    return data, f"{key.provider} · {key.last_model or default_model(key.provider)}"
 
 
 # ---------------------------------------------------------------------------
