@@ -237,14 +237,14 @@ export default function KeysPage() {
                           <FlaskConical className="size-3.5" /> Test
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => setEditing(editing === k.id ? null : k.id)}>
-                          <Pencil className="size-3.5" /> {k.category === "text" ? "Models" : "Edit"}
+                          <Pencil className="size-3.5" /> Edit
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => toggle(k)}>{k.enabled ? "Disable" : "Enable"}</Button>
                         <Button size="sm" variant="ghost" onClick={() => remove(k)} aria-label="Delete key"><Trash2 className="size-3.5" /></Button>
                       </div>
                     </div>
                     {editing === k.id && (
-                      <KeyEditor k={k} onCancel={() => setEditing(null)}
+                      <KeyEditor k={k} provider={providers.find((p) => p.id === k.provider)} onCancel={() => setEditing(null)}
                         onSaved={async () => { setEditing(null); setModelTests((t) => ({ ...t, [k.id]: [] })); await load(); }} />
                     )}
                     </li>

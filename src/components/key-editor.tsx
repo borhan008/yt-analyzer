@@ -1,15 +1,19 @@
 "use client";
 
 import { useState, type FormEvent, type KeyboardEvent } from "react";
-import { ArrowDown, ArrowUp, Download, Plus, X } from "lucide-react";
-import { api, type ApiKey } from "@/lib/api";
+import { ArrowDown, ArrowUp, Download, Lock, Plus, X } from "lucide-react";
+import { api, type ApiKey, type Provider } from "@/lib/api";
 import { Alert, Button, Input, Label } from "@/components/ui";
 
 const MAX_MODELS = 10;
 
 /** Inline editor for one key: label, priority, daily limit and (for AI text keys) an ordered model list. */
-export function KeyEditor({ k, onSaved, onCancel }: { k: ApiKey; onSaved: () => void; onCancel: () => void }) {
+export function KeyEditor({ k, provider, onSaved, onCancel }: { k: ApiKey; provider?: Provider; onSaved: () => void; onCancel: () => void }) {
   const isText = k.category === "text";
+  const twoPart = Boolean(provider?.fields);
+  const [newKey, setNewKey] = useState("");
+  const [accountId, setAccountId] = useState(k.account_id ?? "");
+  const [newToken, setNewToken] = useState("");
   const [label, setLabel] = useState(k.label ?? "");
   const [priority, setPriority] = useState(String(k.priority));
   const [limit, setLimit] = useState(k.daily_limit ? String(k.daily_limit) : "");
@@ -64,6 +68,11 @@ export function KeyEditor({ k, onSaved, onCancel }: { k: ApiKey; onSaved: () => 
           priority: Number(priority) || 0,
           ...(limit ? { daily_limit: Number(limit) } : { clear_daily_limit: true }),
           ...(isText ? { models: finalModels } : {}),
+          // Secrets: only sent when the user typed a new one (blank = keep the current key).
+          ...(twoPart
+            ? { ...(accountId.trim() && accountId.trim() !== k.account_id ? { account_id: accountId.trim() } : {}),
+                ...(newToken.trim() ? { token: newToken.trim() } : {}) }
+            : newKey.trim() ? { key: newKey.trim() } : {}),
         },
       });
       onSaved();
@@ -85,6 +94,35 @@ export function KeyEditor({ k, onSaved, onCancel }: { k: ApiKey; onSaved: () => 
 
   return (
     <form onSubmit={save} className="mt-3 grid gap-4 rounded-xl border border-line bg-white/[0.02] p-4 md:grid-cols-3">
+      {twoPart ? (
+        <>
+          <div className="md:col-span-1">
+            <Label htmlFor={`acc-${k.id}`}>Account ID</Label>
+            <Input id={`acc-${k.id}`} value={accountId} onChange={(e) => setAccountId(e.target.value)} spellCheck={false}
+              autoComplete="off" className="font-mono" placeholder="32-character Account ID" />
+          </div>
+          <div className="md:col-span-2">
+            <Label htmlFor={`tok-${k.id}`}>New API token</Label>
+            <div className="relative">
+              <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
+              <Input id={`tok-${k.id}`} type="password" value={newToken} onChange={(e) => setNewToken(e.target.value)}
+                autoComplete="new-password" className="pl-9 font-mono" placeholder="Leave blank to keep the current token" />
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="md:col-span-3">
+          <Label htmlFor={`key-${k.id}`}>New API key</Label>
+          <div className="relative">
+            <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
+            <Input id={`key-${k.id}`} type="password" value={newKey} onChange={(e) => setNewKey(e.target.value)}
+              autoComplete="new-password" className="pl-9 font-mono" placeholder={`Leave blank to keep the current key (${k.hint})`} />
+          </div>
+        </div>
+      )}
+      <p className="-mt-2 text-xs text-subtle md:col-span-3">
+        For safety the saved key is never shown. A new key is encrypted before it&apos;s stored, and the key&apos;s status resets until you test it.
+      </p>
       <div>
         <Label htmlFor={`label-${k.id}`}>Label</Label>
         <Input id={`label-${k.id}`} value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Personal project" />

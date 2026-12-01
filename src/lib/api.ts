@@ -81,6 +81,8 @@ export type ApiKey = {
   models: string[] | null;
   default_model: string | null;
   last_model: string | null;
+  /** Cloudflare only: the (non-secret) Account ID part of the key. */
+  account_id: string | null;
 };
 
 export type ModelTest = { model: string; ok: boolean; error?: string };
