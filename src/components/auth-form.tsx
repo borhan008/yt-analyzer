@@ -7,6 +7,13 @@ import { api } from "@/lib/api";
 import { Logo } from "@/components/logo";
 import { Alert, Button, Input, Label } from "@/components/ui";
 
+/** Where to go after logging in: the page the user was sent away from, if it's a path on this site. */
+function safeNext(): string {
+  const next = new URLSearchParams(window.location.search).get("next") ?? "";
+  // Only same-site paths: "/weekly" is fine; "//evil.com" or "https://…" would be an open redirect.
+  return /^\/(?![/\\])/.test(next) ? next : "/dashboard";
+}
+
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
   const [form, setForm] = useState({ name: "", email: "", password: "" });
@@ -23,7 +30,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         method: "POST",
         json: isRegister ? form : { email: form.email, password: form.password },
       });
-      router.push("/dashboard");
+      router.replace(safeNext());
+      router.refresh(); // re-run the middleware/landing with the new session cookie
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setLoading(false);

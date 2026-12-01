@@ -6,10 +6,10 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import {
   CalendarDays, GitCompareArrows, ImageIcon, KeyRound, LayoutDashboard, Lightbulb, LogOut, Megaphone, Menu, Tv, X,
 } from "lucide-react";
-import { api, type User } from "@/lib/api";
+import { api, ApiError, type User } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/logo";
-import { Spinner } from "@/components/ui";
+import { Button, Spinner } from "@/components/ui";
 
 const nav = [
   { section: "Analyze", items: [
@@ -35,20 +35,44 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    api<User>("/auth/me").then(setUser).catch(() => router.replace("/login"));
-  }, [router]);
+    setLoadError("");
+    api<User>("/auth/me").then(setUser).catch((err) => {
+      if (err instanceof ApiError && err.status === 401) {
+        // Session is gone or invalid. The API already deleted the cookie, so /login won't bounce back here.
+        const next = window.location.pathname + window.location.search;
+        router.replace(`/login?next=${encodeURIComponent(next)}`);
+      } else {
+        // Network or server problem: don't log the user out (that would loop with the middleware); offer a retry.
+        setLoadError(err instanceof Error ? err.message : "Couldn't reach the server");
+      }
+    });
+  }, [router, attempt]);
 
   useEffect(() => setOpen(false), [pathname]);
 
   async function logout() {
     await api("/auth/logout", { method: "POST" }).catch(() => {});
     router.replace("/login");
+    router.refresh();
   }
 
   if (!user) {
+    if (loadError) {
+      return (
+        <div className="grid min-h-screen place-items-center px-4">
+          <div className="max-w-sm text-center">
+            <p className="font-medium">Couldn&apos;t load your account</p>
+            <p className="mt-1 text-sm text-muted">{loadError}</p>
+            <Button className="mt-4" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+          </div>
+        </div>
+      );
+    }
     return <div className="grid min-h-screen place-items-center"><Spinner className="size-6" /></div>;
   }
 

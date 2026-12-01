@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import {
   ArrowRight, BarChart3, CalendarDays, Flame, ImageIcon, KeyRound, Lightbulb, Lock, Megaphone, RefreshCw, Users,
 } from "lucide-react";
@@ -19,17 +20,27 @@ const steps = [
   { n: "03", title: "Grow", text: "Read the analysis, take the ideas, follow the weekly plan." },
 ];
 
-export default function Landing() {
+export default async function Landing() {
+  // Logged-in visitors see "Dashboard" instead of "Log in / Get started". (Same cookie the middleware checks.)
+  const loggedIn = Boolean((await cookies()).get("yta_session")?.value);
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-line bg-bg/70 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Logo />
           <nav className="flex items-center gap-2">
-            <Link href="/login" className="rounded-lg px-3 py-2 text-sm text-muted hover:text-fg">Log in</Link>
-            <Link href="/register" className="rounded-lg bg-brand-gradient px-4 py-2 text-sm font-medium text-white shadow-lg shadow-brand/25 hover:brightness-110">
-              Get started
-            </Link>
+            {loggedIn ? (
+              <Link href="/dashboard" className="inline-flex items-center gap-1.5 rounded-lg bg-brand-gradient px-4 py-2 text-sm font-medium text-white shadow-lg shadow-brand/25 hover:brightness-110">
+                Dashboard <ArrowRight className="size-3.5" />
+              </Link>
+            ) : (
+              <>
+                <Link href="/login" className="rounded-lg px-3 py-2 text-sm text-muted hover:text-fg">Log in</Link>
+                <Link href="/register" className="rounded-lg bg-brand-gradient px-4 py-2 text-sm font-medium text-white shadow-lg shadow-brand/25 hover:brightness-110">
+                  Get started
+                </Link>
+              </>
+            )}
           </nav>
         </div>
       </header>
@@ -47,12 +58,20 @@ export default function Landing() {
             video ideas, a weekly plan and a daily post.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link href="/register" className="inline-flex h-12 items-center gap-2 rounded-xl bg-brand-gradient px-6 font-medium text-white shadow-xl shadow-brand/30 hover:brightness-110">
-              Start analyzing <ArrowRight className="size-4" />
-            </Link>
-            <Link href="/login" className="inline-flex h-12 items-center rounded-xl border border-line-strong bg-surface px-6 font-medium hover:bg-surface-2">
-              I have an account
-            </Link>
+            {loggedIn ? (
+              <Link href="/dashboard" className="inline-flex h-12 items-center gap-2 rounded-xl bg-brand-gradient px-6 font-medium text-white shadow-xl shadow-brand/30 hover:brightness-110">
+                Go to dashboard <ArrowRight className="size-4" />
+              </Link>
+            ) : (
+              <>
+                <Link href="/register" className="inline-flex h-12 items-center gap-2 rounded-xl bg-brand-gradient px-6 font-medium text-white shadow-xl shadow-brand/30 hover:brightness-110">
+                  Start analyzing <ArrowRight className="size-4" />
+                </Link>
+                <Link href="/login" className="inline-flex h-12 items-center rounded-xl border border-line-strong bg-surface px-6 font-medium hover:bg-surface-2">
+                  I have an account
+                </Link>
+              </>
+            )}
           </div>
 
           {/* Product preview */}
@@ -131,8 +150,8 @@ export default function Landing() {
 
       <section className="mx-auto max-w-6xl px-4 py-20 text-center sm:px-6">
         <h2 className="text-3xl font-semibold tracking-tight">Ready to find your next hit?</h2>
-        <Link href="/register" className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-brand-gradient px-6 font-medium text-white shadow-xl shadow-brand/30 hover:brightness-110">
-          Create free account <ArrowRight className="size-4" />
+        <Link href={loggedIn ? "/dashboard" : "/register"} className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-brand-gradient px-6 font-medium text-white shadow-xl shadow-brand/30 hover:brightness-110">
+          {loggedIn ? "Open your dashboard" : "Create free account"} <ArrowRight className="size-4" />
         </Link>
       </section>
 
