@@ -228,7 +228,7 @@ This compares the general approaches, not every feature of any one product.
 | Status | Feature | Description |
 |:---:|---|---|
 | ✅ | **Login & registration** | Email + password (bcrypt), HTTP-only session cookie. |
-| ✅ | **Encrypted API key vault** | Add YouTube / Gemini / Groq / OpenRouter / Cloudflare Workers AI (text + images) / OpenAI keys. Encrypted per user; only a masked hint is ever shown. |
+| ✅ | **Encrypted API key vault** | Add YouTube / Gemini / Groq / OpenRouter / Cloudflare Workers AI (text + images) / OpenAI keys. Encrypted per user; only a masked hint is ever shown. **Edit** any key: replace it (the old one is never shown), fix a Cloudflare Account ID, or change label, priority, limit and models. |
 | ✅ | **Auto-fallback router** | Keys are tried in priority order; rate-limited, out-of-quota or invalid keys are skipped automatically. Per-key daily limits and usage tracking. Each AI key can hold **several models** (e.g. a strong one, then a fast one), tried in order before moving to the next key. |
 | ✅ | **Channel tracking** | Add channels by URL, `@handle` or ID. Mark one as *my channel*. |
 | ✅ | **No YouTube key needed** | Without a key (or when all keys fail), channels load from YouTube's public RSS feed and channel page, marked as *Limited data*. A free key unlocks full data. |
@@ -292,7 +292,7 @@ but I made the product decisions, tested everything, and committed each feature 
 - **A different key for every user.** The encryption key is derived with HKDF from a server master key (`ENCRYPTION_KEY`)
   and the user's ID, so one user's ciphertext can't be decrypted with another user's key.
 - **Never sent back.** The API never returns the plain key or the ciphertext, only a hint like `AIza••••9Q2x`.
-  Not even the owner can view it again; to change a key, delete it and add a new one.
+  Not even the owner can view it again; to change a key, use **Edit → New API key** (it's re-encrypted).
 - **Isolation.** Every key and channel query is filtered by the logged-in user; tests check users can't read or
   edit each other's keys.
 - **Passwords** are hashed with bcrypt. Sessions are signed JWTs in `HttpOnly`, `SameSite=Lax`, `Secure` (production) cookies.
