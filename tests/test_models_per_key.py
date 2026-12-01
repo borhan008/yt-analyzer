@@ -123,3 +123,48 @@ def test_changing_models_clears_rate_limit_cooldown(auth_client):
     assert auth_client.get("/api/keys").json()[0]["available"] is False
     k = auth_client.patch(f"/api/keys/{k['id']}", json={"models": ["a", "b"]}).json()
     assert k["available"] is True and k["status"] == "untested"
+
+
+# --- Editing the key itself ----------------------------------------------------------------
+
+def test_replace_key_resets_status_and_never_returns_it(auth_client):
+    k = auth_client.post("/api/keys", json={"provider": "groq", "key": "gsk_OLDOLDOLDOLD"}).json()
+    with SessionLocal() as db:
+        row = db.get(ApiKey, k["id"])
+        row.status, row.last_error = "invalid", "HTTP 401"
+        db.commit()
+    out = auth_client.patch(f"/api/keys/{k['id']}", json={"key": "gsk_NEWNEWNEWNEW1234"}).json()
+    assert out["status"] == "untested" and out["last_error"] is None
+    assert out["hint"].endswith("1234") and "NEWNEWNEW" not in str(out)
+    with SessionLocal() as db:
+        from backend.security import decrypt_secret
+        row = db.get(ApiKey, k["id"])
+        assert decrypt_secret(row.user_id, row.encrypted_key) == "gsk_NEWNEWNEWNEW1234"
+
+
+def test_blank_key_keeps_current(auth_client):
+    k = auth_client.post("/api/keys", json={"provider": "youtube", "key": "AIzaKEEPKEEPKEEP"}).json()
+    out = auth_client.patch(f"/api/keys/{k['id']}", json={"key": "", "label": "renamed"}).json()
+    assert out["hint"] == k["hint"] and out["label"] == "renamed"
+
+
+def test_cloudflare_change_account_id_only(auth_client):
+    acc1, acc2 = "a" * 32, "b" * 32
+    k = auth_client.post("/api/keys", json={"provider": "cloudflare_ai", "key": f"{acc1}:tokSECRETVALUE"}).json()
+    assert k["account_id"] == acc1 and "tokSECRET" not in str(k)
+    out = auth_client.patch(f"/api/keys/{k['id']}", json={"account_id": acc2}).json()
+    assert out["account_id"] == acc2
+    with SessionLocal() as db:
+        from backend.security import decrypt_secret
+        row = db.get(ApiKey, k["id"])
+        assert decrypt_secret(row.user_id, row.encrypted_key) == f"{acc2}:tokSECRETVALUE"  # token kept
+    out = auth_client.patch(f"/api/keys/{k['id']}", json={"token": "newTOKEN999"}).json()
+    with SessionLocal() as db:
+        from backend.security import decrypt_secret
+        row = db.get(ApiKey, k["id"])
+        assert decrypt_secret(row.user_id, row.encrypted_key) == f"{acc2}:newTOKEN999"
+
+
+def test_account_id_not_returned_for_other_providers(auth_client):
+    k = auth_client.post("/api/keys", json={"provider": "groq", "key": "gsk_FAKEFAKEFAKE"}).json()
+    assert k["account_id"] is None

@@ -63,8 +63,31 @@ class KeyPatch(BaseModel):
     clear_daily_limit: bool = False
     enabled: bool | None = None
     models: list[str] | None = None
+    # Replace the secret. Blank / missing = keep the current one.
+    key: str | None = Field(default=None, max_length=500)
+    # Cloudflare keys are "ACCOUNT_ID:API_TOKEN": either part can be changed on its own.
+    account_id: str | None = Field(default=None, max_length=64)
+    token: str | None = Field(default=None, max_length=500)
 
     _models = field_validator("models")(classmethod(lambda cls, v: clean_models(v)))
+
+
+def cloudflare_account(k: ApiKey) -> str | None:
+    """The Account ID part of a Cloudflare key. It identifies the account but isn't a secret, so we show it
+    to help users fix a wrong ID. The token part is never returned."""
+    if k.provider not in CLOUDFLARE_PROVIDERS:
+        return None
+    try:
+        return decrypt_secret(k.user_id, k.encrypted_key).partition(":")[0] or None
+    except Exception:  # noqa: BLE001 - a key we can't read just shows no account id
+        return None
+
+
+def set_secret(k: ApiKey, plain: str) -> None:
+    """Store a new secret and reset the health info that belonged to the old one."""
+    k.encrypted_key = encrypt_secret(k.user_id, plain)
+    k.key_hint = mask_secret(plain)
+    k.status, k.last_error, k.cooldown_until = "untested", None, None
 
 
 def key_out(k: ApiKey) -> dict:
@@ -91,6 +114,7 @@ def key_out(k: ApiKey) -> dict:
         "models": k.models or [],
         "default_model": default_model(k.provider),
         "last_model": k.last_model,
+        "account_id": cloudflare_account(k),
     }
 
 
@@ -154,6 +178,20 @@ def update_key(key_id: int, body: KeyPatch, user: User = Depends(get_current_use
             k.cooldown_until = None
             k.status = "untested"
         k.models = new_models
+    if k.provider in CLOUDFLARE_PROVIDERS and (body.account_id or body.token):
+        old_account, _, old_token = decrypt_secret(user.id, k.encrypted_key).partition(":")
+        account = (body.account_id or old_account).strip()
+        token = (body.token or "").strip() or old_token
+        if not account or not token:
+            raise HTTPException(400, "Enter both the Account ID and the API token")
+        set_secret(k, f"{account}:{token}")
+    elif body.key and body.key.strip():
+        plain = body.key.strip()
+        if len(plain) < 8:
+            raise HTTPException(400, "That key looks too short")
+        if k.provider in CLOUDFLARE_PROVIDERS and ":" not in plain:
+            raise HTTPException(400, "For Cloudflare, enter the Account ID and the API token")
+        set_secret(k, plain)
     db.commit()
     return key_out(k)
 
