@@ -8,16 +8,20 @@ was checked**.
 
 | Tool | Used for |
 |---|---|
-| **Claude Code** (Anthropic, Claude Opus model) | Planning, scaffolding, writing most of the code, tests, docs and CI/CD |
+| **Claude Code** (Anthropic, Claude Opus model) | Planning (as senior PM), writing most of the code, tests, docs and CI/CD, debugging with me against real APIs and the live site |
+| **Playwright** (driven by Claude Code) | Recording the demo video and README screenshots from the real app |
 | **Me** (student) | Product idea, requirements, decisions, reviewing and testing, final say on everything |
 
 ## The product inside uses AI too
-yt-analyzer itself calls LLMs (Gemini, Groq, OpenRouter, OpenAI) with the user's own keys. This is
+yt-analyzer itself calls LLMs (Gemini, Groq, OpenRouter, Cloudflare Workers AI, OpenAI) with the user's own keys. This is
 the "AI engineering" part of the project:
-- **Provider abstraction**: one `generate_text()` function for four providers ([`backend/services/providers.py`](backend/services/providers.py)).
+- **Provider abstraction**: one `generate_text()` function for five providers ([`backend/services/providers.py`](backend/services/providers.py)).
 - **Reliability**: an auto-fallback router that handles rate limits, quotas, invalid keys and outages ([`backend/services/router.py`](backend/services/router.py)).
 - **Cost control**: deterministic analytics (medians, outliers) are done in Python; the LLM only gets the
   summarized numbers, which keeps prompts small.
+- **Grounding**: the LLM gets facts computed in Python (real titles, medians, boom scores) and must answer in JSON;
+  broken JSON is repaired or sent to the next model.
+- **Several models per key**: a strong model first, a lighter one as backup, tried before the next key.
 - **Security**: user keys encrypted per user, never returned to the client.
 
 ## How AI was used, step by step
@@ -32,7 +36,6 @@ the "AI engineering" part of the project:
 | 5. CI/CD | Deploy easily through a workflow | GitHub Actions: lint, test, build, Vercel preview + production | Added Vercel secrets |
 | 6. Docs | README and this file | README.md, AI-USAGE.md | Filled in my name, course and demo link |
 | 7. Optional key | I asked: is the YouTube API key really needed? Make it optional | Keyless fallback using YouTube's public RSS feed + channel page, with a *Limited data* label and tests | Added a real channel with no key in the browser; the AI's first version took the wrong channel ID from the page (it grabbed a related channel), so it was fixed to use the canonical link. Also fixed uploads/week, which was underestimated with only 15 videos |
-
 | 8. Weekly plan spec | I described how the weekly plan should work (see prompt below) | A detailed spec in [docs/PLAN.md](docs/PLAN.md#weekly-plan-detailed-spec): user flow, API, pages, data model | My own feature idea; the AI only turned it into a spec. To be built on Day 2 |
 
 ### Day 2
@@ -47,9 +50,13 @@ the "AI engineering" part of the project:
 | 7. Polish | n/a | Fixed wrapping buttons, hid "0 lifetime views" for keyless channels | Found during the browser check |
 | 8. Models per key | *"key added but there should be something to add model, even multiple model in one api, edit them"* (my request after adding a real key) | `models` list on each key, per-model fallback inside a key before the next key, model list from the provider, per-model test, edit panel on the keys page | 8 new tests (69 total); added, reordered and saved models in the browser; a rejected key stops after the first model |
 | 9. README, demo & roadmap | I asked for a GitHub README covering the problem, how I built it, why it's better, what we used, a demo video that plays in the README, diagrams of how it works and how it makes creators faster, and my future increments (video generator, voice generator, auto-upload, weekly autopilot) | Demo recorded from the real app with Playwright (GIF in the README + MP4), 9 screenshots, 6 Mermaid diagrams, speed table, comparison table, roadmap with an autopilot pipeline | Checked every frame and screenshot; speed numbers are from the real-key run, and the manual times are labelled as estimates |
-| 10. Cloudflare text models | *"why didn't you add something for cloudflare text llm api?"* (I noticed Cloudflare was only used for images) | `cloudflare_ai` text provider: Workers AI's OpenAI-compatible chat endpoint, `ACCOUNT_ID:API_TOKEN` key, Llama 3.3 70B by default, model list from Cloudflare, works with several models per key and the fallback router | 5 new tests with a faked HTTP layer (77 total) |
+| 10. Cloudflare text models | *"why didn't you add something for cloudflare text llm api?"* (I noticed Cloudflare was only used for images) | `cloudflare_ai` text provider (now on Workers AI's main `/ai/run` endpoint, with the OpenAI-compatible one as fallback), `ACCOUNT_ID:API_TOKEN` key, Llama 3.3 70B by default, model list from Cloudflare, works with several models per key and the fallback router | 5 new tests with a faked HTTP layer (77 total) |
 | 11. Cloudflare fields, 403 help, free-key tips | My Cloudflare key showed *"invalid: HTTP 403: key rejected"*; I asked for separate Account ID and token fields, and for the weekly plan to suggest fewer, shorter videos because of free API limits | Two inputs for Cloudflare keys; on a rejected key the test asks Cloudflare's token-verify API and explains the cause (wrong/swapped Account ID, Global API Key instead of a token, or no Workers AI permission); weekly wizard marks 1–3 videos and Short/5 min as free-key friendly, defaults to 5 min, and estimates the words to generate with a warning when heavy | 6 new tests (83 total); checked both screens in the browser, and a fake token against the real Cloudflare API returned the right explanation |
 | 12. Edit keys | *"you should give edit access of ai key and others"* | Every key (AI, YouTube, image) gets an **Edit** panel: replace the key (blank = keep it), plus label, priority, limit and models. For Cloudflare the non-secret Account ID is shown and can be fixed on its own while keeping the token. A new key resets the status until it is tested; the saved key is still never shown | 4 new tests (89 total); edited a Cloudflare Account ID in the browser and checked the token was kept |
+| 13. Live site crash | *"when i click on create account it shows Unexpected token '<', "<!DOCTYPE "... is not valid JSON"* (on Vercel) | Found that every `/api/*` URL returned Vercel's HTML 500 page while normal pages worked, so the Python function was crashing at startup. Now missing settings (`DATABASE_URL`, `JWT_SECRET`, `ENCRYPTION_KEY`) or a bad database are reported as JSON by `/api/health` and every API call, with passwords redacted; the frontend explains HTML responses instead of a parse error | 2 tests that start the app in a fake Vercel environment (missing vars, bad DB URL); after I set the variables, `/api/health` on the live site returned `{"ok": true}` |
+| 14. Deploy from GitHub | *"i'll deploy by github"* | Removed `git.deploymentEnabled: false` from `vercel.json`, so Vercel's GitHub integration deploys every push to `main`; the workflow keeps running the tests (its own deploy jobs only run with a `VERCEL_TOKEN` secret) | Watched the live site switch to the new build after a push |
+| 15. Cloudflare debugging | My key kept failing: first *"403: key rejected"*, then *"token is valid, but no Workers AI access"*, then *"Workers AI works… on a test call"* | Each round added a check: token verify → which accounts the token belongs to (catches a Zone ID) → token linked to no account (Account Resources) → a tiny Workers AI call → Cloudflare's own error text. That showed the key was fine and only one model call failed, so generation moved to the main `/ai/run` endpoint and a single failing model no longer marks the key invalid. I also asked whether my token permissions (Workers AI Read + Edit) were right | 11 new Cloudflare tests (94 total) with faked Cloudflare answers; parsing checked against Cloudflare's real error format; **my key now works** |
+| 16. README: problems & AI | *"update github, write how we tackle problem, also about ai usage"* | README sections *How we tackled the problems* (10 real problems: how found, how solved, proof) and *How AI was used* (who did what + workflow diagram); this file updated | Read through against the commit history |
 
 **Real-key test (end of Day 2):** after adding my Groq key, every AI feature was run against the real API: channel analysis, compare, video ideas, weekly suggestions + a 5-minute script (811 words), and the daily post. Each answered in 3-6 s and quoted real titles and numbers from my channels. Two bugs surfaced and were fixed: Groq's model list included text-to-speech models, and a free-tier `429` on `gpt-oss-120b` blocked the key. Adding `gpt-oss-20b` as a second model on the same key is the fix, and changing a key's models now clears its cooldown so the new model is tried at once.
 
@@ -82,13 +89,20 @@ the "AI engineering" part of the project:
   keyless mode as an automatic fallback. That's what we built.
 
 ## How I verified AI-generated code
-- **Automated tests**: `pytest` covers auth, encryption (including that one user can't decrypt another's key),
+- **Automated tests** (94, all passing): `pytest` covers auth, encryption (including that one user can't decrypt another's key),
   the fallback router (rate limit → next key, invalid key, daily limit, all-failed) and analytics.
 - **CI**: every push runs lint, type check, tests and a production build.
 - **Manual testing**: registered, added keys and channels, checked the analytics against YouTube.
+- **Real keys**: every AI feature was run with my Groq key; my Cloudflare key was debugged until it worked.
+- **The live site**: checked `/api/health` and the auth endpoints on Vercel after each deploy (read-only, no test accounts created).
+- **Browser checks**: each UI change was clicked through in a real browser (keys editor, weekly wizard, Cloudflare fields)
+  with throwaway local test accounts that were deleted afterwards.
 - **Code review**: read through the security code (`backend/security.py`) and the router line by line.
 
 ## What I learned
 - How to make several free LLM APIs act like one reliable API (fallback, cooldowns, quotas).
 - How to store secrets safely (encryption at rest, key derivation, never echoing secrets).
 - Deploying a Next.js + FastAPI app on Vercel serverless with a CI/CD gate.
+- Serverless apps should never crash on bad config: report the problem in JSON so it can be fixed from the browser.
+- When an API says "rejected", read its real error body; a good error message saves hours (the Cloudflare 403 story).
+- AI is a fast pair programmer, but its claims need checking against reality: real API calls, the browser, the live site.

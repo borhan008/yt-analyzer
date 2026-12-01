@@ -11,7 +11,7 @@ and turn them into video ideas, a weekly plan and a daily post, all on your own 
 |---|---|
 | **Student** | _Your name / ID_ |
 | **Course** | AI Engineering · _section / semester_ |
-| **Live demo** | _https://your-project.vercel.app_ |
+| **Live demo** | https://yt-analyzer-five.vercel.app |
 | **Repository** | https://github.com/borhan008/yt-analyzer |
 
 ---
@@ -47,18 +47,20 @@ Groq key (`openai/gpt-oss-120b`, with `gpt-oss-20b` as the backup model on the s
 5. [Why it's better than the alternatives](#why-its-better-than-the-alternatives)
 6. [Features](#features)
 7. [How I built it](#how-i-built-it)
-8. [Tech stack: what we used](#tech-stack-what-we-used)
-9. [Security: how API keys are protected](#security-how-api-keys-are-protected)
-10. [YouTube data: with or without a key](#youtube-data-with-or-without-a-key)
-11. [AI features](#ai-features)
-12. [Auto-fallback between API keys](#auto-fallback-between-api-keys)
-13. [Run it locally](#run-it-locally)
-14. [Environment variables](#environment-variables)
-15. [CI/CD and deployment](#cicd-and-deployment)
-16. [API reference](#api-reference)
-17. [Project structure](#project-structure)
-18. [Future roadmap](#future-roadmap)
-19. [Limitations](#limitations)
+8. [How we tackled the problems](#how-we-tackled-the-problems)
+9. [How AI was used](#how-ai-was-used)
+10. [Tech stack: what we used](#tech-stack-what-we-used)
+11. [Security: how API keys are protected](#security-how-api-keys-are-protected)
+12. [YouTube data: with or without a key](#youtube-data-with-or-without-a-key)
+13. [AI features](#ai-features)
+14. [Auto-fallback between API keys](#auto-fallback-between-api-keys)
+15. [Run it locally](#run-it-locally)
+16. [Environment variables](#environment-variables)
+17. [CI/CD and deployment](#cicd-and-deployment)
+18. [API reference](#api-reference)
+19. [Project structure](#project-structure)
+20. [Future roadmap](#future-roadmap)
+21. [Limitations](#limitations)
 
 ---
 
@@ -268,7 +270,60 @@ but I made the product decisions, tested everything, and committed each feature 
 8. **Honesty checks.** When the AI claimed free Pollinations images had no watermark, a real test showed a logo.
    The code, UI and docs were corrected.
 
-**In numbers:** 70 backend tests · one commit per feature · a two-day plan with both days done.
+9. **Going live.** On Vercel the API first crashed with a blank HTML 500 page. We made the backend explain
+   missing settings in JSON, and switched deployment to Vercel's GitHub integration, so every push to `main` goes live.
+10. **More providers, easier keys.** I asked for Cloudflare Workers AI as a text provider, separate Account ID / token
+    fields, an **Edit** button on every key, and free-key tips in the weekly plan. A real Cloudflare key then took
+    several rounds of debugging (see below).
+
+**In numbers:** 94 backend tests · one commit per feature · a two-day plan with both days done · live on Vercel.
+
+## How we tackled the problems
+
+Every row is a real problem we hit while building or testing, how we found it, and how it's solved in the code.
+
+| # | Problem | How we found it | How we solved it | Proof |
+|---|---|---|---|---|
+| 1 | **Free AI keys hit rate limits** | Real test: Groq returned `429` on `gpt-oss-120b` mid-way through a weekly plan | Fallback router: several keys, **several models per key**, cooldowns per error type (2 min for 429, until midnight for quota). Changing a key's models clears its cooldown so the new model is tried at once | [`router.py`](backend/services/router.py), [`test_router.py`](tests/test_router.py), [`test_models_per_key.py`](tests/test_models_per_key.py) |
+| 2 | **LLMs return broken JSON** | Models wrap JSON in code fences, add chatter or trailing commas | JSON mode where supported; `extract_json` strips fences, finds the object and fixes trailing commas; invalid JSON counts as a failed call and moves to the next model **without** cooling down the key | [`ai.py`](backend/services/ai.py), `test_extract_json`, `test_invalid_json_falls_back_to_next_provider` |
+| 3 | **AI inventing numbers** | A plain chatbot doesn't know the channel's real stats | **Grounding**: Python computes medians, outliers and boom scores first; the prompt only contains those facts and real titles, and the system prompt forbids invented statistics | [`analytics.py`](backend/services/analytics.py), `channel_facts()` |
+| 4 | **No YouTube API key / quota used up** | I asked whether the key was really needed | Keyless fallback: YouTube's public RSS feed (15 videos) + the channel page, marked *Limited data*. The first version picked up a *related* channel's ID from the page; fixed by reading the canonical link | [`youtube_public.py`](backend/services/youtube_public.py), [`test_youtube_public.py`](tests/test_youtube_public.py) |
+| 5 | **"Nobody can see my key"** | Requirement from day one | Fernet encryption with a per-user key (HKDF), keys never returned (only `AIza••••9Q2x`), and **Edit** replaces a key without ever showing the old one. Cloudflare's Account ID (not a secret) is shown so a wrong one can be fixed | [`security.py`](backend/security.py), `test_keys.py` |
+| 6 | **Serverless 60 s time limit** | Long scripts for several videos would not fit in one request | One script per request; the UI generates them one by one and shows progress | `POST /api/weekly/items/{id}/generate` |
+| 7 | **Watermarked images** | A real Pollinations image had a logo (the AI had said it wouldn't) | Use models without watermarks (Cloudflare FLUX, Hugging Face, Pollinations with a token); keyless images are labelled. We never strip watermarks | [`images.py`](backend/services/images.py) |
+| 8 | **Free tiers are small** | Planning 7 long scripts would burn a free key's daily budget | Weekly wizard recommends 1–3 videos and Short / 5-minute scripts, defaults to 5 min, and estimates the words to generate with a warning when it's heavy | [`weekly/new/page.tsx`](src/app/(app)/weekly/new/page.tsx) |
+| 9 | **Vercel showed `Unexpected token '<'`** | Sign-up on the live site; `/api/*` returned an HTML 500 page | The backend no longer crashes on missing settings: `/api/health` and every API call return JSON naming what's missing (e.g. `DATABASE_URL`), with passwords redacted. The frontend explains HTML responses instead of showing a parse error. Deployment moved to Vercel's GitHub integration | [`main.py`](backend/main.py), [`test_misconfigured.py`](tests/test_misconfigured.py) |
+| 10 | **Cloudflare said `403: key rejected`** | My real Cloudflare key | Debugged step by step, adding a check for each cause: account ID format (or swapped fields) → token valid? (Cloudflare's verify API) → which accounts the token belongs to (catches a Zone ID pasted as the Account ID) → a tiny Workers AI test call → Cloudflare's own error text. That showed the key was fine and only one model call failed, so we switched to Workers AI's main endpoint (OpenAI-style one as fallback), and a model failure no longer marks the whole key invalid | [`providers.py`](backend/services/providers.py), [`test_cloudflare_text.py`](tests/test_cloudflare_text.py) |
+
+**How we work on a bug:** reproduce it on the real thing (real key, live site), read the provider's actual answer, add
+a check that explains it to the user, write a test that fakes that exact answer, then fix and redeploy.
+
+## How AI was used
+
+AI use is allowed in this course and fully disclosed in **[AI-USAGE.md](AI-USAGE.md)**. In short:
+
+| Who | Did what |
+|---|---|
+| **Me (student)** | The idea and every requirement (weekly-plan spec, optional YouTube key, models per key, Cloudflare, editing keys, free-key tips, README contents), decisions, testing with my real keys, deploying |
+| **Claude Code** (AI pair programmer) | Acted as senior PM for the two-day plan, then wrote most of the code, tests, docs, CI/CD, the demo recording and the diagrams |
+| **Both** | Reviewing: every AI claim was checked against reality (real API calls, the browser, the live site) |
+
+```mermaid
+flowchart LR
+  A["👤 I describe a feature<br/>or report a bug"] --> B["🤖 AI plans it<br/>(PM view, tasks)"]
+  B --> C["🤖 AI writes code<br/>+ tests"]
+  C --> D["✅ Tests, lint, types,<br/>build (CI)"]
+  D --> E["🧪 Check in the browser<br/>and with real keys"]
+  E -->|"bug or wrong claim"| C
+  E -->|"works"| F["📦 One commit per feature<br/>→ GitHub → Vercel"]
+  F --> G["👤 I use it on the live site"]
+  G -->|"new idea / problem"| A
+```
+
+**Where AI got it wrong, and how we caught it:** it said Pollinations images have no watermark (a real image had a
+logo); its first keyless YouTube parser grabbed the wrong channel ID; it overwrote the app's build while the dev
+server ran (styles disappeared); and its first Cloudflare error message hid Cloudflare's real reason. Each was caught
+by testing against the real thing, then fixed and documented.
 
 ## Tech stack: what we used
 
@@ -283,7 +338,7 @@ but I made the product decisions, tested everything, and committed each feature 
 | Images | Cloudflare Workers AI / Hugging Face FLUX, Pollinations | Free, with a keyless fallback |
 | Scheduling | Vercel Cron | Daily post without running a server |
 | CI/CD | GitHub Actions → Vercel CLI | Tests gate every deploy |
-| Testing | pytest (70 tests with a fake LLM), ruff, ESLint, TypeScript | Fast; no real keys needed in CI |
+| Testing | pytest (94 tests with fake LLM / HTTP), ruff, ESLint, TypeScript | Fast; no real keys needed in CI |
 | AI assistance | Claude (Claude Code) as pair programmer and PM | See [AI-USAGE.md](AI-USAGE.md) |
 
 ## Security: how API keys are protected
