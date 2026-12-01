@@ -6,6 +6,7 @@ from ..db import get_db
 from ..deps import get_current_user
 from ..models import ApiKey, Channel, User
 from ..services.analytics import analyze_channel
+from ..services.providers import CATEGORIES
 from ..services.router import is_available
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
@@ -46,7 +47,8 @@ def overview(user: User = Depends(get_current_user), db: Session = Depends(get_d
         "total": len(keys),
         "available": sum(1 for k in keys if is_available(k)[0]),
         "youtube": sum(1 for k in keys if k.provider == "youtube"),
-        "ai": sum(1 for k in keys if k.provider != "youtube"),
+        "ai": sum(1 for k in keys if k.provider in CATEGORIES["text"]),
+        "image": sum(1 for k in keys if k.provider in CATEGORIES["image"]),
     }
     db.commit()
     return {

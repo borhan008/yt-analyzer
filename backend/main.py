@@ -3,7 +3,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from .db import init_db
-from .routers import auth, channels, dashboard, keys
+from .routers import ai, auth, channels, content, dashboard, keys, weekly
 from .services.errors import AllProvidersFailed
 
 # Simple schema management for a course project: create missing tables/columns on startup.
@@ -26,3 +26,6 @@ app.include_router(auth.router)
 app.include_router(keys.router)
 app.include_router(channels.router)
 app.include_router(dashboard.router)
+app.include_router(ai.router)
+app.include_router(weekly.router)
+app.include_router(content.router)
