@@ -15,13 +15,13 @@ const nav = [
   { section: "Analyze", items: [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/channels", label: "Channels", icon: Tv },
-    { href: "/compare", label: "Compare", icon: GitCompareArrows, soon: true },
+    { href: "/compare", label: "Compare", icon: GitCompareArrows },
   ]},
   { section: "Create", items: [
-    { href: "/ideas", label: "Video ideas", icon: Lightbulb, soon: true },
-    { href: "/weekly", label: "Weekly plan", icon: CalendarDays, soon: true },
-    { href: "/posts", label: "Daily posts", icon: Megaphone, soon: true },
-    { href: "/images", label: "Image studio", icon: ImageIcon, soon: true },
+    { href: "/ideas", label: "Video ideas", icon: Lightbulb },
+    { href: "/weekly", label: "Weekly plan", icon: CalendarDays },
+    { href: "/posts", label: "Daily posts", icon: Megaphone },
+    { href: "/images", label: "Image studio", icon: ImageIcon },
   ]},
   { section: "Settings", items: [
     { href: "/keys", label: "API keys", icon: KeyRound },
@@ -63,7 +63,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div key={group.section}>
             <div className="px-3 pb-2 text-[11px] font-medium uppercase tracking-wider text-subtle">{group.section}</div>
             <ul className="space-y-0.5">
-              {group.items.map(({ href, label, icon: Icon, soon }) => {
+              {group.items.map(({ href, label, icon: Icon }) => {
                 const active = pathname === href || pathname.startsWith(href + "/");
                 return (
                   <li key={href}>
@@ -73,7 +73,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                     )}>
                       <Icon className={cn("size-4", active ? "text-brand" : "text-subtle group-hover:text-muted")} />
                       <span className="flex-1">{label}</span>
-                      {soon && <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-subtle">Soon</span>}
                     </Link>
                   </li>
                 );

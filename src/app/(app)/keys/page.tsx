@@ -75,7 +75,8 @@ export default function KeysPage() {
   const selected = providers.find((p) => p.id === form.provider);
   const groups = [
     { title: "YouTube data (optional)", sub: "Without a key, channels load from YouTube's public feed (latest 15 videos). A key gives 50 videos, comments and video lengths.", items: keys?.filter((k) => k.category === "youtube") ?? [] },
-    { title: "AI text models", sub: "Used for analysis, ideas and posts. Tried top to bottom.", items: keys?.filter((k) => k.category === "text") ?? [] },
+    { title: "AI text models", sub: "Used for analysis, ideas, scripts and posts. Tried top to bottom.", items: keys?.filter((k) => k.category === "text") ?? [] },
+    { title: "Image models (optional)", sub: "Used for thumbnails and post images. Without a key, free Pollinations is used (adds a small logo).", items: keys?.filter((k) => k.category === "image") ?? [] },
   ];
 
   return (

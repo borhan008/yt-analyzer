@@ -136,11 +136,15 @@ export default function DashboardPage() {
           <Card className="relative overflow-hidden">
             <div className="absolute -right-10 -top-10 size-40 rounded-full bg-brand/20 blur-3xl" />
             <Lightbulb className="relative size-5 text-brand" />
-            <h3 className="relative mt-3 font-semibold">AI video ideas are coming</h3>
-            <p className="relative mt-1 text-sm text-muted">Ideas, a weekly plan and a daily post, built from these outliers.</p>
-            <Link href="/ideas" className="relative mt-4 inline-flex items-center gap-1 text-sm font-medium text-fg hover:text-brand">
-              Preview <ArrowRight className="size-4" />
-            </Link>
+            <h3 className="relative mt-3 font-semibold">Turn these outliers into your week</h3>
+            <p className="relative mt-1 text-sm text-muted">Pick how many videos, choose AI ideas, and get ready-to-record scripts.</p>
+            <div className="relative mt-4 flex flex-wrap gap-4">
+              <Link href="/weekly/new" className="inline-flex items-center gap-1 text-sm font-medium text-fg hover:text-brand">
+                Plan this week <ArrowRight className="size-4" />
+              </Link>
+              <Link href="/ideas" className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg">Video ideas</Link>
+              <Link href="/posts" className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg">Today&apos;s post</Link>
+            </div>
           </Card>
         </div>
       </div>
