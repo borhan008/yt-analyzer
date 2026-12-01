@@ -85,7 +85,7 @@ Big creators have analysts and writers. Small creators have none of that.
 | "What are competitors doing better?" | **Compare** puts you next to every competitor and lists topic gaps, each backed by a real competitor video and its views |
 | Planning and writing are slow | **Weekly plan**: pick how many videos, choose from AI suggestions, set length / tone / language, and get full saved scripts with titles, B-roll notes, a thumbnail idea and a description. Tick videos off as you publish |
 | Staying active is tiring | **Daily post**: a community post and a matching image, created automatically every morning |
-| AI is expensive or unreliable | Bring your **own free keys** (Gemini, Groq, OpenRouter…). You can add several keys and **several models per key**, with **automatic fallback** when one hits a limit. Keys are **encrypted** per user |
+| AI is expensive or unreliable | Bring your **own free keys** (Gemini, Groq, OpenRouter, Cloudflare Workers AI…). You can add several keys and **several models per key**, with **automatic fallback** when one hits a limit. Keys are **encrypted** per user |
 | No YouTube API key | Works **without one**, using YouTube's public feed (limited data). A free key unlocks full data |
 
 ## How it works
@@ -100,7 +100,7 @@ flowchart LR
   A --> R{"Fallback router"}
   R -->|"key 1 → key 2"| YT["YouTube Data API"]
   R -.->|"no key / all failed"| RSS["Public RSS feed<br/>+ channel page"]
-  R -->|"key → model → next key"| AI["Gemini · Groq · OpenRouter · OpenAI"]
+  R -->|"key → model → next key"| AI["Gemini · Groq · OpenRouter · Cloudflare · OpenAI"]
   R -->|"key → keyless"| IMG["Cloudflare · Hugging Face · Pollinations"]
   C["Vercel Cron<br/>daily 06:00 UTC"] -->|"daily post"| A
   GH["GitHub Actions<br/>lint + tests + build"] -->|"deploy when green"| V["Vercel"]
@@ -228,7 +228,7 @@ This compares the general approaches, not every feature of any one product.
 | Status | Feature | Description |
 |:---:|---|---|
 | ✅ | **Login & registration** | Email + password (bcrypt), HTTP-only session cookie. |
-| ✅ | **Encrypted API key vault** | Add YouTube / Gemini / Groq / OpenRouter / OpenAI keys. Encrypted per user; only a masked hint is ever shown. |
+| ✅ | **Encrypted API key vault** | Add YouTube / Gemini / Groq / OpenRouter / Cloudflare Workers AI (text + images) / OpenAI keys. Encrypted per user; only a masked hint is ever shown. |
 | ✅ | **Auto-fallback router** | Keys are tried in priority order; rate-limited, out-of-quota or invalid keys are skipped automatically. Per-key daily limits and usage tracking. Each AI key can hold **several models** (e.g. a strong one, then a fast one), tried in order before moving to the next key. |
 | ✅ | **Channel tracking** | Add channels by URL, `@handle` or ID. Mark one as *my channel*. |
 | ✅ | **No YouTube key needed** | Without a key (or when all keys fail), channels load from YouTube's public RSS feed and channel page, marked as *Limited data*. A free key unlocks full data. |
@@ -279,7 +279,7 @@ but I made the product decisions, tested everything, and committed each feature 
 | Database | PostgreSQL (Neon free tier) via SQLAlchemy 2; SQLite locally | Free, serverless-friendly |
 | Auth | bcrypt + JWT in an HTTP-only cookie | No third-party auth needed |
 | Crypto | `cryptography` Fernet + HKDF per-user keys | Standard, audited library |
-| AI | Gemini, Groq, OpenRouter, OpenAI (user's own keys) | Free tiers + fallback |
+| AI | Gemini, Groq, OpenRouter, Cloudflare Workers AI, OpenAI (user's own keys) | Free tiers + fallback |
 | Images | Cloudflare Workers AI / Hugging Face FLUX, Pollinations | Free, with a keyless fallback |
 | Scheduling | Vercel Cron | Daily post without running a server |
 | CI/CD | GitHub Actions → Vercel CLI | Tests gate every deploy |
@@ -364,7 +364,7 @@ Code: [`backend/services/router.py`](backend/services/router.py) · Tests: [`tes
 
 **Models per key.** On the API keys page, click **Models** on an AI key to add, remove and reorder models
 (up to 10). **Load available models** asks the provider which models the key can use (for OpenRouter only the
-free `:free` models). **Test** checks every model and marks each one ✓ or ✗. The last model that answered is
+free `:free` models; for Cloudflare, its text-generation models). **Test** checks every model and marks each one ✓ or ✗. The last model that answered is
 highlighted, and AI results show which `provider · model` produced them.
 
 ## Run it locally
@@ -399,7 +399,7 @@ API docs: http://localhost:8000/api/docs. With no `DATABASE_URL`, a local SQLite
 | `JWT_SECRET` | prod | Random string for signing sessions: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `ENCRYPTION_KEY` | prod | Master key for API-key encryption: `python -c "import secrets,base64; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"`. **Never change it after users add keys.** |
 | `CRON_SECRET` | prod | Random string. Vercel Cron sends it as `Authorization: Bearer …` to `/api/cron/daily-post` (schedule in `vercel.json`, 06:00 UTC daily). |
-| `GEMINI_MODEL`, `GROQ_MODEL`, `OPENROUTER_MODEL`, `OPENAI_MODEL` | no | Override default models. |
+| `GEMINI_MODEL`, `GROQ_MODEL`, `OPENROUTER_MODEL`, `CLOUDFLARE_TEXT_MODEL`, `OPENAI_MODEL` | no | Override default models. |
 
 ## CI/CD and deployment
 
@@ -464,7 +464,7 @@ backend/
   routers/                auth, keys, channels, dashboard, ai (analysis/compare/ideas), weekly, content (images/posts/cron)
   services/
     router.py             auto-fallback between keys
-    providers.py          Gemini / Groq / OpenRouter / OpenAI
+    providers.py          Gemini / Groq / OpenRouter / Cloudflare Workers AI / OpenAI
     youtube.py            YouTube Data API client
     youtube_public.py     keyless fallback (RSS feed + channel page)
     analytics.py          medians, outliers, boom score
