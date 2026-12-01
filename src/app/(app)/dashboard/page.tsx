@@ -92,7 +92,7 @@ export default function DashboardPage() {
             <Link href={`/channels/${m.id}`} className="font-semibold hover:text-brand">{m.title}</Link>
           </div>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Stat label="Subscribers" value={compact(m.subscribers)} icon={<Users className="size-4" />} sub={`${compact(m.total_views)} lifetime views`} />
+            <Stat label="Subscribers" value={compact(m.subscribers)} icon={<Users className="size-4" />} sub={m.total_views ? `${compact(m.total_views)} lifetime views` : undefined} />
             <Stat label="Median views" value={compact(m.median_views)} icon={<Eye className="size-4" />} sub="per recent video" />
             <Stat label="Uploads / week" value={m.uploads_per_week} icon={<CalendarClock className="size-4" />} sub={m.best_weekday ? `Best day: ${m.best_weekday}` : "last 90 days"} />
             <Stat label="Engagement" value={`${m.engagement_rate}%`} icon={<Gauge className="size-4" />} sub="likes + comments / views" />
