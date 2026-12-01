@@ -57,7 +57,8 @@ function serverDownMessage(status: number, body: string): string {
 
 export type User = { id: number; name: string; email: string; created_at: string };
 
-export type Provider = { id: string; label: string; category: string; docs: string; hint: string };
+export type KeyField = { name: string; label: string; secret: boolean; placeholder: string; help: string };
+export type Provider = { id: string; label: string; category: string; docs: string; hint: string; fields?: KeyField[] };
 
 export type ApiKey = {
   id: number;

@@ -15,6 +15,7 @@ export default function KeysPage() {
   const [providers, setProviders] = useState<Provider[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ provider: "youtube", key: "", label: "", priority: "100", daily_limit: "" });
+  const [parts, setParts] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
@@ -33,16 +34,19 @@ export default function KeysPage() {
     e.preventDefault();
     setSaving(true);
     setError("");
+    // Providers like Cloudflare take two fields (Account ID + token); the backend stores them as "a:b".
+    const key = selected?.fields ? selected.fields.map((f) => (parts[f.name] ?? "").trim()).join(":") : form.key;
     try {
       await api("/keys", {
         method: "POST",
         json: {
-          provider: form.provider, key: form.key, label: form.label,
+          provider: form.provider, key, label: form.label,
           priority: Number(form.priority) || 100,
           daily_limit: form.daily_limit ? Number(form.daily_limit) : null,
         },
       });
       setForm({ ...form, key: "", label: "", daily_limit: "" });
+      setParts({});
       setShowForm(false);
       await load();
     } catch (err) {
@@ -128,14 +132,27 @@ export default function KeysPage() {
               <Label htmlFor="label">Label (optional)</Label>
               <Input id="label" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="e.g. Personal project" />
             </div>
-            <div className="md:col-span-2">
-              <Label htmlFor="key">API key</Label>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
-                <Input id="key" type="password" required autoComplete="off" value={form.key}
-                  onChange={(e) => setForm({ ...form, key: e.target.value })} placeholder="Paste your key" className="pl-9 font-mono" />
+            {selected?.fields ? selected.fields.map((f) => (
+              <div key={f.name}>
+                <Label htmlFor={`field-${f.name}`}>{f.label}</Label>
+                <div className="relative">
+                  {f.secret && <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />}
+                  <Input id={`field-${f.name}`} type={f.secret ? "password" : "text"} required autoComplete="off" spellCheck={false}
+                    value={parts[f.name] ?? ""} onChange={(e) => setParts({ ...parts, [f.name]: e.target.value })}
+                    placeholder={f.placeholder} className={cn("font-mono", f.secret && "pl-9")} />
+                </div>
+                <p className="mt-1.5 text-xs text-subtle">{f.help}</p>
               </div>
-            </div>
+            )) : (
+              <div className="md:col-span-2">
+                <Label htmlFor="key">API key</Label>
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
+                  <Input id="key" type="password" required autoComplete="off" value={form.key}
+                    onChange={(e) => setForm({ ...form, key: e.target.value })} placeholder="Paste your key" className="pl-9 font-mono" />
+                </div>
+              </div>
+            )}
             <div>
               <Label htmlFor="priority">Priority (lower is tried first)</Label>
               <Input id="priority" type="number" min={0} value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} />
