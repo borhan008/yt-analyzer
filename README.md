@@ -409,23 +409,26 @@ Every push and pull request runs [`.github/workflows/ci-cd.yml`](.github/workflo
 |---|---|---|
 | Backend | always | `ruff` lint + `pytest` |
 | Frontend | always | ESLint, TypeScript check, `next build` |
-| Deploy · preview | pull requests | Builds and deploys a preview URL (shown in the run summary) |
-| Deploy · production | push to `main` | Deploys to production, **only if both test jobs pass** |
+| Deploy · preview | pull requests | Optional CLI deploy (only with a `VERCEL_TOKEN` secret) |
+| Deploy · production | push to `main` | Optional CLI deploy after tests pass (only with a `VERCEL_TOKEN` secret) |
 
-Vercel's own Git auto-deploy is turned off in `vercel.json` (`"git": {"deploymentEnabled": false}`), so GitHub
-Actions is the only thing that deploys, and broken code never goes live.
+**Deploying.** Vercel's GitHub integration deploys automatically: every push to `main` goes to production, and every
+pull request gets a preview URL. The workflow above runs the tests on the same pushes, so a red ❌ on GitHub tells you
+something is broken. The workflow can also deploy by itself through the Vercel CLI (the deploy jobs), but only if
+you add a `VERCEL_TOKEN` secret. Without it those jobs are skipped, so nothing deploys twice.
 
 ### One-time setup
 1. **Database:** create a free project on [neon.tech](https://neon.tech) and copy the *pooled* connection string.
 2. **Vercel project:** on [vercel.com](https://vercel.com) → *Add New → Project* → import `borhan008/yt-analyzer`
-   (framework: Next.js). Add the environment variables above (`APP_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, `ENCRYPTION_KEY`).
-3. **IDs:** locally run `npx vercel link`, then open `.vercel/project.json` and copy `orgId` and `projectId`.
-4. **Token:** Vercel → *Account Settings → Tokens* → create a token.
-5. **GitHub secrets:** repo → *Settings → Secrets and variables → Actions* → add
-   `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
-6. Push to `main`. The workflow tests, builds and deploys automatically.
+   from GitHub. Keep the detected framework, **Next.js**: Vercel also builds `api/index.py` as a Python function automatically.
+3. **Environment variables** (Vercel → *Settings → Environment Variables*, Production): `APP_ENV=production`,
+   `DATABASE_URL`, `JWT_SECRET`, `ENCRYPTION_KEY`, `CRON_SECRET` (see the table above).
+4. Push to `main`. Vercel deploys it; open `/api/health` on your site. It shows `{"ok": true}`, or names the
+   setting that is still missing.
 
-Until the secrets are added, the deploy jobs are skipped with a warning; tests still run.
+**Optional:** to deploy from the workflow instead (deploys only when tests pass), add the GitHub secrets
+`VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (from `npx vercel link` → `.vercel/project.json`), and turn
+off Vercel's Git deploys so the same commit isn't deployed twice.
 
 ## API reference
 Interactive docs at `/api/docs`. Main endpoints:
