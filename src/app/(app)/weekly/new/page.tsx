@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Loader2, RefreshCw, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Gauge, Loader2, RefreshCw, Sparkles, X } from "lucide-react";
 import { api, type Idea, type IdeaKind, type ScriptOptions, type WeeklyPlan } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button, Card, Input, Label, Select } from "@/components/ui";
@@ -13,12 +13,26 @@ import { ProgressBar } from "@/components/weekly-bits";
 
 const steps = ["How many", "Pick ideas", "Script options", "Generate"];
 
-const lengths: { id: ScriptOptions["length"]; label: string; sub: string }[] = [
-  { id: "short", label: "Short", sub: "≤ 60 sec" },
-  { id: "5", label: "5 min", sub: "quick video" },
-  { id: "10", label: "8–10 min", sub: "standard" },
-  { id: "15", label: "15+ min", sub: "deep dive" },
+const lengths: { id: ScriptOptions["length"]; label: string; sub: string; words: number; light: boolean }[] = [
+  { id: "short", label: "Short", sub: "≤ 60 sec", words: 150, light: true },
+  { id: "5", label: "5 min", sub: "quick video", words: 750, light: true },
+  { id: "10", label: "8–10 min", sub: "standard", words: 1400, light: false },
+  { id: "15", label: "15+ min", sub: "deep dive", words: 2400, light: false },
 ];
+
+// Free AI tiers limit tokens per minute and per day. Roughly how much a plan asks for:
+const FREE_MAX_VIDEOS = 3;
+const HEAVY_WORDS = 4000;
+
+function FreeKeyTip({ children, warn }: { children: React.ReactNode; warn?: boolean }) {
+  return (
+    <div className={cn("mt-4 flex items-start gap-2 rounded-xl border px-3 py-2.5 text-left text-xs",
+      warn ? "border-warn/30 bg-warn/5 text-warn" : "border-line bg-white/[0.02] text-muted")}>
+      <Gauge className="mt-0.5 size-3.5 shrink-0" />
+      <div>{children}</div>
+    </div>
+  );
+}
 const tones = ["engaging and clear", "educational", "storytelling", "funny", "calm and relaxing", "energetic", "documentary"];
 
 type GenState = { id: number; title: string; state: "waiting" | "working" | "done" | "error"; error?: string };
@@ -50,7 +64,7 @@ export default function NewWeeklyPlanPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [opts, setOpts] = useState<ScriptOptions>({
-    length: "10", tone: "engaging and clear", language: "English", audience: "", hook: true, broll: true, cta: true, notes: "",
+    length: "5", tone: "engaging and clear", language: "English", audience: "", hook: true, broll: true, cta: true, notes: "",
   });
   const [gen, setGen] = useState<GenState[]>([]);
   const [planId, setPlanId] = useState<number | null>(null);
@@ -107,6 +121,10 @@ export default function NewWeeklyPlanPage() {
     .filter((g) => g.items.length);
   const doneCount = gen.filter((g) => g.state === "done" || g.state === "error").length;
   const finished = gen.length > 0 && doneCount === gen.length;
+  const lengthMeta = lengths.find((l) => l.id === opts.length) ?? lengths[1];
+  const plannedVideos = step >= 2 ? selected.length : count;
+  const totalWords = plannedVideos * lengthMeta.words;
+  const heavy = totalWords > HEAVY_WORDS;
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -121,12 +139,24 @@ export default function NewWeeklyPlanPage() {
           <p className="mt-1 text-sm text-muted">Be realistic. Finishing 2 beats planning 7.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-              <button key={n} onClick={() => setCount(n)} className={cn(
-                "size-12 rounded-xl border text-lg font-semibold transition",
+              <button key={n} onClick={() => setCount(n)} title={n <= FREE_MAX_VIDEOS ? "Works well on free AI keys" : "May hit free-key limits"} className={cn(
+                "relative size-12 rounded-xl border text-lg font-semibold transition",
                 count === n ? "border-brand bg-brand/15 text-fg ring-1 ring-brand/50" : "border-line-strong text-muted hover:border-white/30 hover:text-fg",
-              )}>{n}</button>
+              )}>
+                {n}
+                {n <= FREE_MAX_VIDEOS && <span className="absolute -top-1 -right-1 size-2 rounded-full bg-good" />}
+              </button>
             ))}
           </div>
+          <p className="mt-2 text-xs text-subtle"><span className="mr-1 inline-block size-2 rounded-full bg-good" />Recommended on free AI keys</p>
+          {count > FREE_MAX_VIDEOS ? (
+            <FreeKeyTip warn>
+              <b>{count} scripts is a lot for free API keys.</b> Free tiers limit requests per minute and per day, so some
+              scripts may fail with a rate limit. Pick {FREE_MAX_VIDEOS} or fewer, or add a backup model / second key on the API keys page.
+            </FreeKeyTip>
+          ) : (
+            <FreeKeyTip>On free API keys, 1–{FREE_MAX_VIDEOS} videos with Short or 5-minute scripts work best. You can always plan more next week.</FreeKeyTip>
+          )}
           <p className="mt-4 text-xs text-subtle">AI will suggest {Math.min(count + 3, 10)} ideas so you have room to choose.</p>
           <Button className="mt-6" size="lg" onClick={suggest} loading={loading}>{!loading && <Sparkles className="size-4" />} Suggest ideas</Button>
         </Card>
@@ -175,10 +205,18 @@ export default function NewWeeklyPlanPage() {
                     "rounded-xl border p-3 text-left transition",
                     opts.length === l.id ? "border-brand bg-brand/10 ring-1 ring-brand/40" : "border-line-strong hover:border-white/30",
                   )}>
-                    <div className="font-medium">{l.label}</div><div className="text-xs text-subtle">{l.sub}</div>
+                    <div className="flex items-center gap-1.5 font-medium">{l.label}
+                      {l.light && <span className="rounded bg-good/15 px-1 text-[10px] font-medium text-good">free-key friendly</span>}</div>
+                    <div className="text-xs text-subtle">{l.sub}</div>
                   </button>
                 ))}
               </div>
+              <FreeKeyTip warn={heavy}>
+                About <b>{totalWords.toLocaleString()} words</b> to generate ({selected.length} × {lengthMeta.label}).{" "}
+                {heavy
+                  ? "That's heavy for free API keys and may hit a rate limit. Choose Short or 5 min, or fewer videos."
+                  : "This should fit comfortably in a free API key's limits."}
+              </FreeKeyTip>
             </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div>
