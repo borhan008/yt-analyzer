@@ -106,7 +106,7 @@ export default function Landing() {
                 [Lock, "Encrypted per user", "Each key is encrypted with a key unique to your account. Nobody can read it from the site or the database, and it's never shown again."],
                 [RefreshCw, "Automatic fallback", "Rate-limited, out of quota or invalid? The next key takes over without you noticing."],
                 [KeyRound, "Your own limits", "Set a daily limit and a priority for each key, and see its usage live."],
-                [ImageIcon, "Free image models", "Images come from free models that don't add a watermark."],
+                [ImageIcon, "Free image models", "Thumbnails and post images from free models: clean with a free key, and still working without one."],
               ].map(([Icon, t, d]) => {
                 const I = Icon as typeof Lock;
                 return (

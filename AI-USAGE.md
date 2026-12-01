@@ -36,7 +36,18 @@ the "AI engineering" part of the project:
 | 8. Weekly plan spec | I described how the weekly plan should work (see prompt below) | A detailed spec in [docs/PLAN.md](docs/PLAN.md#weekly-plan-detailed-spec): user flow, API, pages, data model | My own feature idea; the AI only turned it into a spec. To be built on Day 2 |
 
 ### Day 2
-_To be filled in tomorrow: AI ideas, weekly plan, daily post, image studio._
+| Step | What I asked the AI | What it produced | What I checked / changed |
+|---|---|---|---|
+| 1. AI service | Start the Day 2 plan | `ai.py`: grounded prompts, JSON parsing/repair; invalid JSON falls back to the next provider | Tests with a fake LLM (no real keys needed) |
+| 2. Analysis & compare | (from plan) | Channel AI card, Compare page with topic gaps + quick wins, cached results | Pages checked in the browser |
+| 3. Video ideas | (from plan + my weekly-plan spec) | Booming / new / for-you ideas with boom score, save/dismiss | Prompt includes real outlier titles (tested) |
+| 4. Weekly plan | My spec: choose count, suggestions, mark, script options, save, mark done, progress | Wizard (count → pick → options → generate), saved scripts page, progress ring, history | Clicked through in the browser: marking done updated progress 33% → 67%; script page renders headings and B-roll notes |
+| 5. Images | (from plan) | Cloudflare → Hugging Face → Pollinations fallback + keyless | **The AI's earlier claim was wrong:** a real test showed anonymous Pollinations adds a logo. We documented it, label it in the UI, and recommend free keys for clean images |
+| 6. Daily post | (from plan) | Post + image, once per day, Vercel Cron endpoint protected by `CRON_SECRET` | Tests for "one post per day" and cron auth |
+| 7. Polish | n/a | Fixed wrapping buttons, hid "0 lifetime views" for keyless channels | Found during the browser check |
+
+**Note:** real AI generation wasn't run during development (no AI key in the dev environment). The flows were tested
+with a fake LLM in `tests/test_ai_features.py` and with sample data in the browser. Add a Gemini or Groq key to try it for real.
 
 ## Example prompts
 > "Users add YouTube channels, analyze them and their videos, suggest videos, add their own channel and relate it
@@ -59,6 +70,9 @@ _To be filled in tomorrow: AI ideas, weekly plan, daily post, image studio._
   daily post, so true "zero-knowledge" storage isn't possible here. We chose per-user encryption + never
   returning keys, and documented the limitation in the README.
 
+- **Image watermarks (correction):** the AI first said Pollinations images have no watermark. When it actually fetched
+  one, the image had a small logo. It corrected itself, and we built clean options (Cloudflare, Hugging Face,
+  Pollinations token) plus a clearly labelled keyless fallback.
 - **YouTube key optional:** the AI first said the key was required. When I questioned it, it laid out a keyless option
   (less data, may be blocked on cloud servers) and suggested keeping the key as the recommended path with the
   keyless mode as an automatic fallback. That's what we built.

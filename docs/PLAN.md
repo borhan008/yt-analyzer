@@ -43,7 +43,7 @@ Goal: a user can sign up, add keys and channels, and see real stats.
 | 12 | README, AI-USAGE, this plan | `docs: …` |
 | 13 | YouTube key optional: keyless RSS/page fallback + *Limited data* badge | `feat(channels): make YouTube API key optional…` |
 
-## Day 2: AI features + polish 🔜
+## Day 2: AI features + polish ✅
 Goal: the AI features that make it more than a dashboard, then ship.
 
 | # | Task | Details | Est. |
@@ -58,6 +58,12 @@ Goal: the AI features that make it more than a dashboard, then ship.
 | 8 | Daily post | `/api/cron/daily-post` protected by `CRON_SECRET`; Vercel Cron once a day; post text + image per user; history page | 1h |
 | 9 | Polish | Loading skeletons, toasts, mobile check, empty states, favicon/OG image | 45m |
 | 10 | Ship | Screenshots in README, finish AI-USAGE, deploy, test on production | 30m |
+
+**Day 2 result:** all 9 build tasks done and committed one feature per commit; 59 backend tests. Deploying and
+screenshots are left for the student (they deploy themselves).
+
+**Change from the original plan:** anonymous Pollinations images carry a small logo. Found while testing, so
+Cloudflare / Hugging Face / Pollinations-with-token are the clean options, and keyless images are labelled.
 
 ### Weekly plan: detailed spec
 _Requested by the student on Day 1, after the first version of the plan._

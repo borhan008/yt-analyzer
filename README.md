@@ -55,13 +55,14 @@ free keys so the app keeps working when one hits its limit.
 | ✅ | **Channel analytics** | Median/average views, upload frequency, best weekday, engagement, shorts vs long-form. |
 | ✅ | **Boom detection** | Outlier videos with a *boom score* (views ÷ channel median). |
 | ✅ | **Dashboard** | Your stats, niche-wide top outliers, you-vs-competitors chart, setup checklist. |
-| 🔜 | **Compare** | Topic and format gaps between you and competitors (AI). |
-| 🔜 | **Video ideas** | Title, hook, thumbnail concept and boom score with the reasoning behind it. |
-| 🔜 | **Weekly plan** | 7-video plan, regenerate or swap single items. |
-| 🔜 | **Daily post** | Auto-generated every day by Vercel Cron: post text + image. |
-| 🔜 | **Image studio** | Free image models that don't add a watermark, with fallback. |
+| ✅ | **AI channel analysis** | Content pillars, winning title patterns, what drives outliers, opportunities. Cached. |
+| ✅ | **Compare** | You vs competitors table + AI topic gaps (with evidence), format and posting insights, quick wins. |
+| ✅ | **Video ideas** | 🔥 *Booming* (built on real outliers), ✨ *Something new*, 🎯 *For your channel*: title, hook, reason, thumbnail concept, predicted boom score. Save / dismiss. |
+| ✅ | **Weekly plan** | Choose how many videos (1–7) → AI suggests ideas → pick → set length, tone, language, audience, hook/B-roll/CTA → full scripts are generated and **saved** → mark videos done → weekly progress ring + history. |
+| ✅ | **Daily post** | Community post + matching image, created every morning by Vercel Cron (or on demand), with history. |
+| ✅ | **Image studio** | 16:9 / 1:1 / 9:16 images with fallback: Cloudflare FLUX → Hugging Face FLUX → Pollinations, keyless fallback. |
 
-> ✅ = done (Day 1) · 🔜 = Day 2. See [docs/PLAN.md](docs/PLAN.md).
+> Built in two days; see [docs/PLAN.md](docs/PLAN.md) for the breakdown.
 
 <!-- Add screenshots after deploying:
 ![Dashboard](docs/screenshots/dashboard.png)
@@ -79,14 +80,19 @@ flowchart LR
   R -->|key 1 → 2| YT[YouTube Data API]
   R -.no key / all failed.-> RSS[Public RSS feed<br/>+ channel page]
   R -->|key 1 → 2 → 3| AI[Gemini / Groq / OpenRouter / OpenAI]
-  C[Vercel Cron<br/>daily] -.Day 2.-> A
+  R -->|key 1 → 2 → keyless| IMG[Cloudflare / Hugging Face / Pollinations]
+  C[Vercel Cron<br/>daily 06:00 UTC] -->|daily post| A
 ```
 
 1. The user adds API keys (optional for YouTube, needed for AI). The backend encrypts them and stores only ciphertext.
 2. The user adds channels. The backend pulls channel stats and recent videos: from the YouTube Data API if the user
    has a working key (50 videos), otherwise from YouTube's public feed (15 videos). See [YouTube data: with or without a key](#youtube-data-with-or-without-a-key).
 3. Analytics (median, outliers, best day, and so on) are computed in Python, so no AI cost there.
-4. AI features (Day 2) send those numbers plus outlier titles to an LLM through the fallback router.
+4. AI features send a compact summary of those numbers (medians, outlier titles + views, recent titles) to an LLM
+   through the fallback router and ask for **JSON**. If a model returns invalid JSON, the router tries the next
+   provider, so one flaky model doesn't break the feature.
+5. Results are saved: AI analyses are cached, ideas, scripts, posts and images are stored, so nothing is lost and
+   quota isn't spent twice.
 
 **Boom score** = `video views / channel median views`. A score ≥ 2 marks an outlier: proof the topic or format
 resonated beyond the channel's normal audience.
@@ -139,6 +145,30 @@ A YouTube Data API key is **optional**. yt-analyzer tries sources in this order:
 Channels loaded without a key show a **Limited data** badge. Add a key and press *Refresh* to upgrade them.
 Code: [`backend/services/youtube_public.py`](backend/services/youtube_public.py) · Tests: [`tests/test_youtube_public.py`](tests/test_youtube_public.py)
 
+## AI features
+
+| Feature | Prompt grounded in | Output (JSON) | Saved as |
+|---|---|---|---|
+| Channel analysis | one channel's stats, outliers, recent titles | summary, pillars, title patterns, what works / avoid, opportunities | `AiResult` (cached) |
+| Compare | my channel + up to 8 competitors | summary, topic gaps with evidence, format/posting insights, strengths, quick wins | `AiResult` (cached) |
+| Video ideas | niche context + titles to avoid repeating | ideas split into booming / new / for_you, with a 0–10 boom score | `Idea` |
+| Weekly scripts | the picked idea + script options | 3 titles, Markdown script with `[B-ROLL]` notes, thumbnail, description, tags | `WeeklyItem` |
+| Daily post | niche context + last 7 posts | post text, hashtags, image prompt | `Post` + `Image` |
+
+Prompts: [`backend/services/ai.py`](backend/services/ai.py). Scripts are generated **one video per request**, so each call
+stays inside Vercel's 60 s limit and the UI shows progress as each script finishes.
+
+### Images and watermarks
+| Provider | Key | Watermark |
+|---|---|---|
+| Cloudflare Workers AI (FLUX schnell) | `ACCOUNT_ID:API_TOKEN` | none |
+| Hugging Face (FLUX schnell) | HF token | none |
+| Pollinations (with free token) | token from auth.pollinations.ai | none (provider's own `nologo` option for registered users) |
+| Pollinations (no key) | none | small *pollinations.ai* logo, labelled in the UI |
+
+Keys are tried in priority order; if none work, the keyless option is used, so images always work.
+yt-analyzer never removes watermarks itself.
+
 ## Auto-fallback between API keys
 
 ```
@@ -185,7 +215,7 @@ API docs: http://localhost:8000/api/docs. With no `DATABASE_URL`, a local SQLite
 | `DATABASE_URL` | prod | Postgres URL (Neon pooled connection string). Empty → SQLite locally. |
 | `JWT_SECRET` | prod | Random string for signing sessions: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `ENCRYPTION_KEY` | prod | Master key for API-key encryption: `python -c "import secrets,base64; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"`. **Never change it after users add keys.** |
-| `CRON_SECRET` | Day 2 | Secret Vercel Cron sends to the daily-post endpoint. |
+| `CRON_SECRET` | prod | Random string. Vercel Cron sends it as `Authorization: Bearer …` to `/api/cron/daily-post` (schedule in `vercel.json`, 06:00 UTC daily). |
 | `GEMINI_MODEL`, `GROQ_MODEL`, `OPENROUTER_MODEL`, `OPENAI_MODEL` | no | Override default models. |
 
 ## CI/CD and deployment
@@ -228,6 +258,16 @@ Interactive docs at `/api/docs`. Main endpoints:
 | GET / PATCH / DELETE | `/api/channels/{id}` | Channel + analytics / set "mine" / remove |
 | POST | `/api/channels/{id}/refresh` | Re-sync stats and videos |
 | GET | `/api/dashboard` | Overview numbers |
+| GET / POST | `/api/channels/{id}/ai` | Cached / new AI channel analysis |
+| GET / POST | `/api/compare` | Cached / new AI comparison |
+| GET · POST · PATCH | `/api/ideas` · `/api/ideas/generate` · `/api/ideas/{id}` | List / generate (`{count}`) / save-dismiss |
+| POST | `/api/weekly/suggestions` | `{count}` → count + 3 grouped ideas |
+| GET / POST | `/api/weekly` | List plans with progress / create (`{count, idea_ids, options}`) |
+| GET / DELETE | `/api/weekly/{id}` | One plan / delete |
+| GET · POST · PATCH | `/api/weekly/items/{id}` · `…/generate` · `…` | Script / (re)generate / set status `planned·scripted·done` |
+| GET / POST / DELETE | `/api/images` · `/api/images/{id}` | History / generate (`{prompt, size}`) / delete |
+| GET / POST | `/api/posts` · `/api/posts/today?replace=` | History / today's post |
+| GET | `/api/cron/daily-post` | Daily job (needs `CRON_SECRET`) |
 
 ## Project structure
 ```
@@ -235,15 +275,17 @@ api/index.py              Vercel entry point → backend.main:app
 backend/
   main.py                 FastAPI app
   config.py, db.py        settings, database
-  models.py               User, ApiKey, Channel, Video
+  models.py               User, ApiKey, Channel, Video, Idea, WeeklyPlan/Item, Post, Image, AiResult
   security.py             bcrypt, JWT, per-user encryption
-  routers/                auth, keys, channels, dashboard
+  routers/                auth, keys, channels, dashboard, ai (analysis/compare/ideas), weekly, content (images/posts/cron)
   services/
     router.py             auto-fallback between keys
     providers.py          Gemini / Groq / OpenRouter / OpenAI
     youtube.py            YouTube Data API client
     youtube_public.py     keyless fallback (RSS feed + channel page)
     analytics.py          medians, outliers, boom score
+    ai.py                 grounded prompts + JSON parsing
+    images.py             image providers + fallback
 src/
   app/                    Next.js pages (landing, auth, (app)/dashboard, channels, keys …)
   components/             UI kit, app shell, charts
@@ -254,8 +296,8 @@ docs/PLAN.md              product plan & task breakdown
 ```
 
 ## Roadmap
-See [docs/PLAN.md](docs/PLAN.md). Day 2: AI analysis & compare, video ideas, weekly plan, image studio,
-daily post via Vercel Cron, polish, screenshots.
+Both days are done; see [docs/PLAN.md](docs/PLAN.md). Ideas for later: streaming script generation, publishing
+posts to Telegram, per-video performance tracking after upload, team accounts.
 
 ## Limitations
 - The YouTube Data API free quota is 10,000 units/day per key; one channel sync costs about 3 units.
@@ -263,4 +305,6 @@ daily post via Vercel Cron, polish, screenshots.
 - Keyless mode reads public YouTube pages, which can change or be blocked from cloud IPs (e.g. Vercel). It's a fallback, not a replacement for a key.
 - With an API key, "Shorts" are detected as videos ≤ 60 s (the API doesn't flag Shorts directly); without a key, from the feed's `/shorts/` link.
 - Boom score is a heuristic: it shows what *already* worked, not a guarantee.
-- Vercel Hobby cron runs at most once per day, which is enough for the daily post.
+- Vercel Hobby cron runs at most once per day, which is enough for the daily post. One cron run handles up to 20 users.
+- AI quality depends on the model behind the user's keys; the boom score on ideas is the model's estimate, not a prediction.
+- Images from keyed providers are stored in the database as data URLs. Fine for a course project; object storage would be better at scale.
