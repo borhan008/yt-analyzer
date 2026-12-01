@@ -28,9 +28,29 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
     ...rest,
   });
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      // Got HTML/plain text instead of JSON: the request never reached FastAPI
+      // (backend not running, function crashed, or the /api route isn't wired up).
+      throw new ApiError(res.status, serverDownMessage(res.status, text));
+    }
+  }
   if (!res.ok) throw new ApiError(res.status, errorMessage(data, `Request failed (${res.status})`));
   return data as T;
+}
+
+function serverDownMessage(status: number, body: string): string {
+  if (/vercel\.com\/sso|Authentication Required/i.test(body)) {
+    return "This deployment is protected by Vercel Authentication. Turn off Deployment Protection in Vercel or use the production URL.";
+  }
+  if (status === 404) return "The API wasn't found (404). The backend route isn't set up on this deployment.";
+  if (status >= 500 || status === 0) {
+    return `The API server isn't responding (${status}). If you're running locally, start the backend: uvicorn backend.main:app --port 8000. On Vercel, check the function logs and environment variables.`;
+  }
+  return `The server sent an unexpected response (${status}) instead of JSON.`;
 }
 
 // ---- Types shared by pages ------------------------------------------------
