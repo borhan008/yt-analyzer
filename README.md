@@ -17,6 +17,15 @@ Create a free account, add a free AI key (Groq, Gemini or Cloudflare) and a few 
 | **Live app** | [yt-analyzer-five.vercel.app](https://yt-analyzer-five.vercel.app) |
 | **Repository** | https://github.com/borhan008/yt-analyzer |
 
+### 📄 Project documents
+
+| Document | What's inside |
+|---|---|
+| [**Project Proposal** (PDF, 2 pages)](docs/Project-Proposal.pdf) | Problem statement, proposed solution, AI approach, tech stack |
+| [**Final Report** (PDF, 4 pages)](docs/Final-Report.pdf) | Problem solved, design decisions, AI workflow, results, conclusions |
+| [**Development plan**](docs/PLAN.md) | The two-day task breakdown, data model and risks, written before coding |
+| [**AI usage log**](AI-USAGE.md) | How AI was used, prompt by prompt |
+
 ---
 
 ## Demo
@@ -281,7 +290,7 @@ but I made the product decisions, tested everything, and committed each feature 
     fields, an **Edit** button on every key, and free-key tips in the weekly plan. A real Cloudflare key then took
     several rounds of debugging (see below).
 
-**In numbers:** 94 backend tests · one commit per feature · a two-day plan with both days done · live on Vercel.
+**In numbers:** 96 backend tests · one commit per feature · a two-day plan with both days done · live on Vercel.
 
 ## How we tackled the problems
 
@@ -343,7 +352,7 @@ by testing against the real thing, then fixed and documented.
 | Images | Cloudflare Workers AI / Hugging Face FLUX, Pollinations | Free, with a keyless fallback |
 | Scheduling | Vercel Cron | Daily post without running a server |
 | CI/CD | GitHub Actions → Vercel CLI | Tests gate every deploy |
-| Testing | pytest (94 tests with fake LLM / HTTP), ruff, ESLint, TypeScript | Fast; no real keys needed in CI |
+| Testing | pytest (96 tests with fake LLM / HTTP), ruff, ESLint, TypeScript | Fast; no real keys needed in CI |
 | AI assistance | Claude (Claude Code) as pair programmer and PM | See [AI-USAGE.md](AI-USAGE.md) |
 
 ## Security: how API keys are protected
