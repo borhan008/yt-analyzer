@@ -51,4 +51,4 @@ local.db
 .claude/
 
 # Private demo login (shared separately, never committed)
-demo-account.txt
+demo-account.*
